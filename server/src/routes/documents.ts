@@ -142,6 +142,13 @@ router.post('/upload', upload.single('file'), async (req, res) => {
       return res.status(400).json({ error: 'No file uploaded' })
     }
 
+    console.log('Upload received:', {
+      originalname: file.originalname,
+      mimetype: file.mimetype,
+      size: file.size,
+      path: file.path
+    })
+
     // Process the uploaded file
     const processedFile = await processFile(file.path, file.originalname, file.mimetype)
     
@@ -162,7 +169,15 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     
     res.status(201).json(newDocument)
   } catch (error) {
-    console.error('Error uploading document:', error)
+    console.error('Error uploading document:', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+      file: req.file ? {
+        originalname: req.file.originalname,
+        mimetype: req.file.mimetype,
+        size: req.file.size
+      } : 'No file'
+    })
     const message = error instanceof Error ? error.message : 'Failed to upload document'
     res.status(500).json({ error: message })
   }

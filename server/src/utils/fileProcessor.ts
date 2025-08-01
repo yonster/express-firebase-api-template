@@ -39,7 +39,10 @@ const SUPPORTED_TYPES = {
   
   // Other common formats
   'text/markdown': 'md',
-  'text/rtf': 'rtf'
+  'text/x-markdown': 'md',
+  'text/rtf': 'rtf',
+  'application/rtf': 'rtf',
+  'text/richtext': 'rtf'
 }
 
 export const getSupportedTypes = () => Object.keys(SUPPORTED_TYPES)
@@ -56,11 +59,17 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
   let title = path.parse(originalName).name
 
   try {
+    console.log('Processing file:', { originalName, mimeType, bufferLength: fileBuffer.length })
+    
     switch (mimeType) {
       case 'text/plain':
       case 'text/csv':
       case 'text/markdown':
+      case 'text/x-markdown':
       case 'application/json':
+      case 'text/rtf':
+      case 'application/rtf':
+      case 'text/richtext':
         content = fileBuffer.toString('utf-8')
         break
         
@@ -97,7 +106,8 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
         break
         
       default:
-        throw new Error(`Unsupported file type: ${mimeType}`)
+        console.log(`Unsupported file type: ${mimeType}`)
+        throw new Error(`Unsupported file type: ${mimeType}. Supported types: ${Object.keys(SUPPORTED_TYPES).join(', ')}`)
     }
     
     // Clean up the content
