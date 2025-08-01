@@ -127,6 +127,10 @@ export const DocumentManager = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['documents'] })
       setIsFormOpen(false)
+    },
+    onError: (error) => {
+      console.error('File upload error:', error)
+      alert(`Upload failed: ${error.message}`)
     }
   })
 
