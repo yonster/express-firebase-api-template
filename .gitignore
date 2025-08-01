@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Build outputs
+client/dist/
+server/dist/
+build/
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# IDE and OS files
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/settings.json
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime data
+server/data/uploads/
+
+# Temporary files
+*.tmp
+*.temp
