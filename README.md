@@ -1,6 +1,6 @@
-# abFab - AI Supply Chain Assistant
+# abFab - AI Document Processing Assistant
 
-A test implementation of an AI-powered supply chain management platform built with React, TypeScript, Vite, Express.js, and OpenAI integration.
+A test implementation of an AI-powered document management and processing platform built with React, TypeScript, Vite, Express.js, and OpenAI integration.
 
 ## Features
 
@@ -8,7 +8,7 @@ A test implementation of an AI-powered supply chain management platform built wi
 - **React 18 + TypeScript** frontend with modern tooling
 - **Express.js** backend with CRUD API
 - **Document Management**: Upload, view, edit, and delete context documents
-- **AI Chatbot**: OpenAI GPT-3.5 integration for supply chain assistance
+- **AI Chatbot**: OpenAI GPT-3.5 integration for document analysis and Q&A
 - **TailwindCSS** styling with custom design system
 - **TanStack Query** for state management
 - **Radix UI** components for accessibility
@@ -59,16 +59,16 @@ npm run dev
 ### Document Management
 1. Navigate to the "Documents" tab
 2. Click "Add Document" to create context documents
-3. Upload supply chain related content for AI context
+3. Upload documents and content for AI context
 4. Edit or delete documents as needed
 
 ### AI Chat
 1. Navigate to the "AI Chat" tab
-2. Ask questions about supply chain management:
-   - Supplier risk assessment
-   - Supply shortage analysis
-   - Price variance monitoring
-   - Procurement best practices
+2. Ask questions about your uploaded documents:
+   - Document analysis and insights
+   - Content summarization
+   - Data extraction and processing
+   - Question answering from document context
 
 ### API Endpoints
 - `GET /api/health` - Health check
@@ -105,7 +105,7 @@ npm run preview
 
 ## Next Steps
 
-This is a foundation for the full Fabrion platform. Future enhancements:
+Future enhancements planned:
 
 - Database integration (Firebase/S3)
 - User authentication and preferences

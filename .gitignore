@@ -36,3 +36,6 @@ guidance/
 *stealth*.md
 FABRION*
 fabrion*
+# Additional sensitive files
+CLAUDE.local.md
+context.md
