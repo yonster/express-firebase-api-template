@@ -3,19 +3,8 @@ import path from 'path'
 import * as XLSX from 'xlsx'
 import mammoth from 'mammoth'
 
-// Dynamic import for pdf-parse to avoid startup issues
-let pdfParse: any = null
-const loadPdfParse = async () => {
-  if (!pdfParse) {
-    try {
-      pdfParse = (await import('pdf-parse')).default
-    } catch (error) {
-      console.warn('PDF parsing not available:', error)
-      throw new Error('PDF parsing is currently unavailable')
-    }
-  }
-  return pdfParse
-}
+// Import PDF.js for PDF processing
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export interface ProcessedFile {
   title: string
@@ -31,8 +20,8 @@ const SUPPORTED_TYPES = {
   'text/csv': 'csv',
   'application/json': 'json',
   
-  // Microsoft Office (PDF temporarily disabled due to library issues)
-  // 'application/pdf': 'pdf',
+  // Microsoft Office
+  'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.ms-excel': 'xls',
@@ -73,16 +62,37 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
         content = fileBuffer.toString('utf-8')
         break
         
-      // PDF support temporarily disabled
-      // case 'application/pdf':
-      //   try {
-      //     const parser = await loadPdfParse()
-      //     const pdfData = await parser(fileBuffer)
-      //     content = pdfData.text
-      //   } catch (error) {
-      //     throw new Error(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      //   }
-      //   break
+      case 'application/pdf':
+        try {
+          console.log('Processing PDF file...')
+          
+          // Convert Buffer to Uint8Array for pdfjs-dist
+          const uint8Array = new Uint8Array(fileBuffer)
+          
+          // Load PDF document
+          const pdfDoc = await pdfjsLib.getDocument({ data: uint8Array }).promise
+          console.log('PDF loaded, pages:', pdfDoc.numPages)
+          
+          // Extract text from all pages
+          const textParts: string[] = []
+          for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            const page = await pdfDoc.getPage(pageNum)
+            const textContent = await page.getTextContent()
+            const pageText = textContent.items
+              .map((item: any) => item.str)
+              .join(' ')
+            if (pageText.trim()) {
+              textParts.push(pageText)
+            }
+          }
+          
+          content = textParts.join('\n\n')
+          console.log('PDF processed successfully, extracted', content.length, 'characters')
+        } catch (error) {
+          console.error('PDF processing error:', error)
+          throw new Error(`PDF processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        }
+        break
         
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
         const docxResult = await mammoth.extractRawText({ buffer: fileBuffer })
