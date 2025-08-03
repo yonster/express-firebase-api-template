@@ -29,4 +29,10 @@ server/data/uploads/
 
 # Temporary files
 *.tmp
-*.temp
+*.temp# Sensitive Files - Keep Private
+guidance/
+*.confidential.md
+*onboarding*.md
+*stealth*.md
+FABRION*
+fabrion*
