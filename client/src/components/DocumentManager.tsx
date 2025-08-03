@@ -253,9 +253,11 @@ export const DocumentManager = () => {
               className="bg-white rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
             >
               <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center">
-                  <FileText className="w-5 h-5 text-blue-600 mr-2" />
-                  <h3 className="font-medium text-gray-900 truncate">{document.title}</h3>
+                <div className="flex items-center min-w-0 flex-1 mr-2">
+                  <FileText className="w-5 h-5 text-blue-600 mr-2 flex-shrink-0" />
+                  <h3 className="font-medium text-gray-900 truncate" title={document.title}>
+                    {document.title}
+                  </h3>
                 </div>
                 <div className="flex space-x-1">
                   <button
