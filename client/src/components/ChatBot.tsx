@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
 import { Send, Bot, User } from 'lucide-react'
-import { useApiKey } from '@/lib/storage-manager'
 import { useChatCompletion } from '@/lib/openai'
 
 interface Message {
@@ -14,7 +13,7 @@ export const ChatBot = () => {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const { apiKey } = useApiKey()
+  // API key is now managed server-side via environment variables
   const { sendMessage, isLoading } = useChatCompletion()
 
   const scrollToBottom = () => {
@@ -27,7 +26,7 @@ export const ChatBot = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!input.trim() || !apiKey) return
+    if (!input.trim()) return
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -59,15 +58,7 @@ export const ChatBot = () => {
     }
   }
 
-  if (!apiKey) {
-    return (
-      <div className="text-center py-12">
-        <Bot className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-gray-900 mb-2">API Key Required</h3>
-        <p className="text-gray-600">Please set your OpenAI API key to start chatting.</p>
-      </div>
-    )
-  }
+  // API key is now managed server-side, so no client-side check needed
 
   return (
     <div className="flex flex-col h-[calc(100vh-200px)] bg-white rounded-lg border border-gray-200">
