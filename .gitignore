@@ -29,14 +29,14 @@ server/data/uploads/
 
 # Temporary files
 *.tmp
-*.temp# Sensitive Files - Keep Private
-guidance/
+*.temp
+
+# Archived documentation (outdated)
+archive/
+
+# Sensitive Files - Keep Private
 *.confidential.md
 *onboarding*.md
 *stealth*.md
 FABRION*
 fabrion*
-# Additional sensitive files
-CLAUDE.local.md
-context.md
-node_modules
