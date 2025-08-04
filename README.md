@@ -1,87 +1,134 @@
-# abFab - AI Document Processing Assistant
+# abFab - Multi-Tenant AI Document Processing Platform
 
-A modern AI-powered document management and processing platform with **Retrieval Augmented Generation (RAG)** capabilities. Built with React 18, TypeScript, Express.js, and OpenAI GPT-4o integration to demonstrate enterprise-ready architecture patterns and advanced semantic search functionality.
+A modern **multi-tenant** AI-powered document management and processing platform with **Google OAuth authentication** and **organization-scoped RAG capabilities**. Built with React 18, TypeScript, Express.js, and OpenAI GPT-4o integration to demonstrate enterprise-ready architecture patterns with complete data isolation between organizations.
 
 ## ✨ Key Features
 
-### 🤖 **AI-Powered Document Processing with RAG**
+### 🔐 **Multi-Tenant Authentication & Authorization**
+- **Google OAuth Integration**: Seamless sign-in with Google accounts
+- **Domain-Based Organizations**: Users automatically grouped by email domain (`@company.com` → `company.com` org)
+- **JWT Authentication**: Secure token-based session management with HTTP-only cookies
+- **Complete Data Isolation**: Zero cross-organization data access or leakage
+- **Automatic User & Org Creation**: No manual setup required - sign in and start using
+- **Organization Context**: All operations automatically scoped to user's organization
+
+### 🤖 **Organization-Scoped AI Document Processing**
 - **Multi-Format Support**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown
 - **Intelligent Text Extraction**: Advanced parsing with pdfjs-dist, mammoth, and xlsx libraries
-- **RAG-Enhanced AI Chat**: OpenAI GPT-4o with intelligent document context retrieval
-- **Vector Search**: Semantic similarity search using OpenAI embeddings (text-embedding-3-small)
+- **Organization-Aware RAG**: OpenAI GPT-4o with document context limited to your organization
+- **Isolated Vector Search**: Semantic similarity search using OpenAI embeddings (text-embedding-3-small)
 - **Smart Chunking**: Sentence-based document segmentation for optimal context retrieval
-- **Real-time Processing**: Automatic document indexing and vector store updates
+- **Per-Organization Processing**: Each organization gets its own vector store and document index
 
-### 📄 **Advanced Document Management**
-- **Complete CRUD Operations**: Create, read, update, delete documents via REST API
+### 📄 **Multi-Tenant Document Management**
+- **Organization-Scoped CRUD**: All document operations isolated to user's organization
 - **Drag-and-Drop Upload**: Intuitive file upload with validation and progress indicators
-- **Vector Store Integration**: Automatic document indexing for semantic search
-- **Real-time Statistics**: Live monitoring of vector store performance and document indexing
-- **Smart Storage**: JSON-based development storage with vector embeddings persistence
-- **File Type Validation**: Client and server-side validation for supported formats
+- **Isolated Vector Stores**: Each organization has its own `vectors/{domain}.json` file
+- **Real-time Statistics**: Live monitoring of organization-specific vector store performance
+- **Secure Storage**: Organization-specific document storage (`documents/{domain}.json`)
+- **Cross-Org Protection**: Built-in security prevents access to other organizations' data
 
-### 🔐 **Security & Privacy**
+### 🔐 **Enterprise Security & Privacy**
 - **Server-Side API Key Management**: Secure environment variable-based OpenAI key storage
+- **Organization Verification**: All API requests verify organization ownership
 - **Input Validation**: Comprehensive file type, size, and content validation  
 - **CORS Protection**: Configurable origin controls for secure API access
-- **Vector Store Security**: Isolated embeddings storage with graceful error handling
+- **Authentication Middleware**: All sensitive endpoints protected with JWT verification
 - **Automatic Cleanup**: Temporary file removal and memory management
 
-### 🎨 **Modern UI/UX**
+### 🎨 **Professional Multi-Tenant UI/UX**
+- **Authenticated Landing Page**: Beautiful Google OAuth sign-in experience
+- **User Profile Management**: Avatar dropdown with organization context and logout
+- **Organization Dashboard**: Welcome messages and member count display
 - **Responsive Design**: Mobile-first approach with TailwindCSS
 - **Accessible Components**: Radix UI primitives with WCAG compliance
 - **Real-time Updates**: TanStack Query for optimistic updates and caching
-- **Loading States**: Comprehensive feedback for all async operations
 
-## 🏗️ Architecture Overview
+## 🏗️ Multi-Tenant Architecture Overview
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   React Client  │◄──►│  Express Server │◄──►│   OpenAI API    │
-│   (Port 3000)   │    │   (Port 8080)   │    │  (GPT-4o + TE)  │
+│  (Port 3000)    │    │  (Port 8080)    │    │ (GPT-4o + Embed)│
+│                 │    │                 │    │                 │
+│ • Auth Context  │    │ • Google OAuth  │    │ • RAG Pipeline  │
+│ • User Profile  │    │ • JWT Tokens    │    │ • Vector Search │
+│ • Org Dashboard │    │ • Auth Middleware│    │ • Context Gen   │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │                       │
          ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│ TanStack Query  │    │ Vector Store    │    │ RAG Pipeline    │
-│ State Mgmt      │    │ (Embeddings)    │    │ Context Search  │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-         │                       │                       │
-         ▼                       ▼                       ▼
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│ localStorage    │    │ File Storage    │    │ Document        │
-│ (Preferences)   │    │ (JSON + Files)  │    │ Processing      │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
+│ TanStack Query  │    │ Multi-Tenant    │    │ Organization    │
+│ Auth State      │    │ Data Layer      │    │ Vector Stores   │
+│ Org Context     │    │                 │    │                 │
+└─────────────────┘    │ • users.json    │    │ • company1.json │
+                       │ • orgs.json     │    │ • company2.json │
+                       │ • docs/{org}    │    │ • company3.json │
+                       │ • vectors/{org} │    │ • ...           │
+                       └─────────────────┘    └─────────────────┘
 ```
 
-### 📁 Project Structure
+### **🏢 Organization Isolation Model**
+
+```
+Organization: company1.com
+├── documents/company1.com.json    # Document metadata
+├── vectors/company1.com.json      # Vector embeddings  
+└── Users: [user1@company1.com, user2@company1.com]
+
+Organization: company2.com  
+├── documents/company2.com.json    # Completely isolated
+├── vectors/company2.com.json      # Separate vector space
+└── Users: [user3@company2.com, user4@company2.com]
+```
+
+### 📁 Multi-Tenant Project Structure
 ```
 abFab/
 ├── client/                     # React 18 + TypeScript + Vite
 │   ├── src/
 │   │   ├── components/        # React components
-│   │   │   ├── DocumentManager.tsx    # Document CRUD interface
-│   │   │   ├── ChatBot.tsx            # AI chat with RAG context
+│   │   │   ├── DocumentManager.tsx    # Org-scoped document CRUD
+│   │   │   ├── ChatBot.tsx            # Org-aware AI chat with RAG
 │   │   │   ├── FileUpload.tsx         # Drag-and-drop upload
-│   │   │   ├── VectorStatsBox.tsx     # Vector store statistics
-│   │   │   └── ApiKeyModal.tsx        # Secure key management
+│   │   │   ├── VectorStatsBox.tsx     # Org-specific vector statistics
+│   │   │   ├── UserProfile.tsx        # User avatar & org dropdown
+│   │   │   ├── GoogleAuthButton.tsx   # OAuth sign-in button
+│   │   │   └── AuthGuard.tsx          # Authentication protection
+│   │   ├── contexts/         # React contexts
+│   │   │   └── AuthContext.tsx        # Authentication state management
 │   │   ├── lib/              # Core utilities
-│   │   │   ├── openai.ts             # RAG chat API integration
+│   │   │   ├── openai.ts             # Server-side RAG API integration
 │   │   │   └── storage-manager.ts    # Browser storage abstraction
 │   │   └── pages/            # Application routes
-├── server/                    # Express.js + TypeScript
+├── server/                    # Express.js + TypeScript + Multi-Tenancy
 │   ├── src/
-│   │   ├── routes/           # REST API endpoints
-│   │   │   ├── documents.ts          # Document CRUD + vector sync
-│   │   │   └── chat.ts               # RAG-powered chat endpoint
+│   │   ├── routes/           # Protected REST API endpoints
+│   │   │   ├── auth.ts               # Google OAuth & JWT management
+│   │   │   ├── documents.ts          # Org-scoped document CRUD + vectors
+│   │   │   └── chat.ts               # Org-scoped RAG chat endpoint
+│   │   ├── middleware/       # Authentication & authorization
+│   │   │   └── auth.ts               # JWT verification & org context
+│   │   ├── models/           # Data models
+│   │   │   └── User.ts               # User & Organization interfaces
 │   │   ├── utils/            # Business logic
 │   │   │   ├── fileProcessor.ts      # Multi-format file processing
-│   │   │   └── vectorStore.ts        # Vector embeddings & search
-│   │   └── index.ts          # Server entry point
-│   └── data/                 # Development storage
-│       ├── documents.json            # Document metadata
-│       ├── vectors.json              # Vector embeddings store
-│       └── uploads/                  # Temporary file processing
+│   │   │   ├── vectorStore.ts        # Org-scoped vector embeddings
+│   │   │   ├── googleAuth.ts         # Google OAuth configuration
+│   │   │   └── migrateData.ts        # Data migration utilities
+│   │   └── index.ts          # Server entry point with auth
+│   └── data/                 # Multi-tenant development storage
+│       ├── users.json                # Global user registry
+│       ├── organizations.json        # Organization metadata
+│       ├── documents/               # Organization-scoped documents
+│       │   ├── localhost.json       # Default organization
+│       │   ├── company1.com.json    # Company 1 documents
+│       │   └── company2.com.json    # Company 2 documents (isolated)
+│       ├── vectors/                 # Organization-scoped vector stores
+│       │   ├── localhost.json       # Default vector store
+│       │   ├── company1.com.json    # Company 1 vectors (isolated)
+│       │   └── company2.com.json    # Company 2 vectors (isolated)
+│       └── uploads/                 # Temporary file processing
 └── shared/                   # Common TypeScript types
 ```
 
@@ -90,6 +137,7 @@ abFab/
 ### Prerequisites
 - **Node.js 18+** (for modern ES modules and TypeScript support)
 - **npm or yarn** (package management)
+- **Google Cloud Project** (for OAuth credentials)
 - **OpenAI API Key** (from [platform.openai.com](https://platform.openai.com/api-keys))
 
 ### Installation & Setup
@@ -107,63 +155,112 @@ npm run dev
 # 📚 API Health: http://localhost:8080/api/health
 ```
 
-### 🔑 API Key Configuration
-The application uses **server-side API key management** for streamlined development:
+### 🔑 Google OAuth & API Configuration
+The application requires **Google OAuth setup** for multi-tenant authentication:
 
-1. **Set environment variable** in `server/.env`:
-   ```bash
-   OPENAI_API_KEY=sk-proj-your-api-key-here
-   ```
-2. **Start the application** with `npm run dev`
-3. **No client-side setup required** - API key is handled server-side
-4. **Start chatting** with your documents immediately!
+#### **Step 1: Google Cloud Console Setup**
+1. **Go to**: [Google Cloud Console](https://console.cloud.google.com/)
+2. **Create project** or select existing one
+3. **Enable Google+ API** in the APIs & Services section
+4. **Create OAuth 2.0 credentials**:
+   - **Application type**: Web application
+   - **Authorized JavaScript origins**: `http://localhost:3000`
+   - **Authorized redirect URIs**: `http://localhost:8080/api/auth/google/callback`
 
-> 🔒 **Security**: API key is securely stored server-side and never exposed to the client.
+#### **Step 2: Environment Configuration**
+Copy the template and fill in your credentials:
+```bash
+# Copy the environment template
+cp server/.env.template server/.env
+
+# Edit server/.env with your credentials:
+# - GOOGLE_CLIENT_ID (from Google Cloud Console)
+# - GOOGLE_CLIENT_SECRET (from Google Cloud Console)  
+# - OPENAI_API_KEY (from OpenAI Platform)
+# - JWT_SECRET (generate a secure random string)
+```
+
+**Required Environment Variables:**
+```bash
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+OPENAI_API_KEY=sk-proj-your-openai-api-key-here
+JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
+```
+
+#### **Step 3: Start & Sign In**
+1. **Start the application** with `npm run dev`
+2. **Visit** `http://localhost:3000`
+3. **Click "Sign in with Google"** → Complete OAuth flow
+4. **Automatic organization creation** based on your email domain
+5. **Start using** the multi-tenant document processing platform!
+
+> 🔒 **Security**: All keys are stored server-side with JWT-based authentication and HTTP-only cookies.
 
 ## 📖 How to Use
 
-### 📄 Document Management
-1. **Navigate to Documents tab** in the application
+### 🔐 **Authentication & Organization Setup**
+1. **Visit** `http://localhost:3000` → See beautiful landing page
+2. **Click "Sign in with Google"** → Complete OAuth authentication
+3. **Automatic Organization Creation**:
+   - Email `john@acme.com` → Joins "Acme" organization (`acme.com`)
+   - Email `jane@techcorp.com` → Joins "Techcorp" organization (`techcorp.com`)
+   - **Complete data isolation** between organizations
+4. **Welcome Dashboard**: First user in organization sees welcome message
+
+### 📄 **Organization-Scoped Document Management**
+1. **Navigate to Documents tab** → See your organization's documents only
 2. **Upload files** using drag-and-drop or click to browse:
    - **Supported formats**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown
    - **File size limit**: 10MB per file
    - **Auto-processing**: Text extraction happens automatically
+   - **Organization isolation**: Documents only visible to your organization
 3. **Manage documents**:
    - ✏️ **Edit**: Update document titles and content
-   - 🗑️ **Delete**: Remove documents you no longer need
+   - 🗑️ **Delete**: Remove documents (only from your organization)
    - 👁️ **View**: See extracted content and metadata
+   - 📊 **Vector Statistics**: Monitor your organization's vector store performance
 
-### 🤖 AI Chat Interface
-1. **Navigate to AI Chat tab**
-2. **Ask questions** about your uploaded documents:
+### 🤖 **Organization-Aware AI Chat Interface**
+1. **Navigate to AI Chat tab** → Access your organization's AI assistant
+2. **Ask questions** about your organization's documents:
    - 📊 **Document analysis**: "What are the key points in this report?"
    - 📝 **Content summarization**: "Summarize the main findings"
    - 🔍 **Data extraction**: "What are the financial figures mentioned?"
    - ❓ **Q&A**: "What does this document say about supply chain risks?"
-3. **Context-aware responses**: AI automatically uses your uploaded documents for better answers
+   - 🏢 **Organization context**: AI knows it's helping your specific organization
+3. **Organization-scoped responses**: AI only searches your organization's documents
+4. **User Profile**: Click your avatar → See organization info and logout
 
-### 🔌 REST API Endpoints
-Perfect for integration and automation:
+### 🔌 Protected REST API Endpoints
+All endpoints require **JWT authentication** and automatically scope to user's organization:
 
 ```bash
+# Authentication & Authorization
+GET    /api/auth/google                # Initiate Google OAuth flow
+GET    /api/auth/google/callback       # OAuth callback handler
+GET    /api/auth/me                    # Get current user info
+GET    /api/auth/status                # Check authentication status
+POST   /api/auth/logout                # Logout and clear tokens
+
 # System & Health
-GET    /api/health                     # System health check
+GET    /api/health                     # System health check (public)
 
-# Document Management
-GET    /api/documents                  # List all documents
-GET    /api/documents/:id              # Get specific document
-POST   /api/documents                  # Create new document (manual)
-POST   /api/documents/upload           # Upload & process file
-PUT    /api/documents/:id              # Update document
-DELETE /api/documents/:id              # Delete document
-GET    /api/documents/supported-types  # Get supported file formats
+# Organization-Scoped Document Management (Auth Required)
+GET    /api/documents                  # List organization's documents only
+GET    /api/documents/:id              # Get specific document (with org verification)
+POST   /api/documents                  # Create new document in organization
+POST   /api/documents/upload           # Upload & process file to organization
+PUT    /api/documents/:id              # Update document (with org verification)
+DELETE /api/documents/:id              # Delete document (with org verification)
+GET    /api/documents/supported-types  # Get supported file formats (public)
 
-# Vector Store & RAG
-GET    /api/documents/vector-info      # Vector store basic info
-GET    /api/documents/vector-stats     # Detailed vector statistics
-POST   /api/documents/search           # Vector similarity search
+# Organization-Scoped Vector Store & RAG (Auth Required)
+GET    /api/documents/vector-info      # Organization's vector store basic info
+GET    /api/documents/vector-stats     # Organization's detailed vector statistics
+POST   /api/documents/search           # Vector similarity search within organization
 
-# AI Chat
+# Organization-Scoped AI Chat (Auth Required)
 POST   /api/chat                       # RAG-powered chat with documents
 ```
 
@@ -200,10 +297,17 @@ npm run lint           # Code linting and formatting
 - **TypeScript** - Shared language across full stack for consistency
 - **Multer** - Secure multipart/form-data handling for file uploads
 
+### **Authentication & Multi-Tenancy**
+- **Passport.js** - Google OAuth 2.0 authentication strategy
+- **passport-google-oauth20** - Google OAuth integration
+- **jsonwebtoken** - JWT token generation and verification
+- **cookie-parser** - HTTP-only cookie management for secure sessions
+
 ### **State & UI Management**
-- **TanStack Query 5.62.2** - Powerful server state management with caching
+- **TanStack Query 5.62.2** - Powerful server state management with caching and auth context
+- **React Context API** - Authentication state management across components
 - **Radix UI** - Accessible, unstyled UI primitives  
-- **Lucide React** - Beautiful, consistent icon library
+- **Lucide React** - Beautiful, consistent icon library for auth UI
 - **React Hooks** - Modern state management patterns
 
 ### **AI & Document Processing**
@@ -213,54 +317,66 @@ npm run lint           # Code linting and formatting
 - **mammoth** - Microsoft Word (.docx) document processing  
 - **xlsx** - Excel spreadsheet parsing and data extraction
 
-### **Storage & Data**
-- **File-based JSON** - Development storage with atomic operations
-- **Vector Embeddings Store** - Persistent semantic search index
+### **Multi-Tenant Storage & Data**
+- **Organization-Scoped JSON Storage** - Each organization gets isolated data files
+- **Per-Organization Vector Stores** - Completely isolated vector embeddings per domain
+- **User & Organization Registry** - Global user management with domain-based org creation
 - **Server-side Environment** - Secure API key and configuration management
-- **Future-ready** - Clean abstractions for cloud database migration
+- **Data Migration Support** - Automatic migration from single-tenant to multi-tenant structure
+- **Future-ready** - Clean abstractions for cloud database migration with maintained isolation
 
 ## 🎯 Strategic Advantages
 
-### **Why This Architecture**
-- **📈 Developer Velocity**: Modern tooling enables rapid iteration and feature development
-- **🏢 Enterprise Compatible**: Technologies chosen for long-term scalability and enterprise adoption
-- **💰 Cost Efficient**: Optimized resource utilization with excellent unit economics
-- **🔧 Maintainable**: Clear separation of concerns and modular, testable design
-- **🔌 Integration Ready**: Standard REST APIs and clean abstractions for external systems
+### **Why This Multi-Tenant Architecture**
+- **📈 Developer Velocity**: Modern tooling with zero-setup multi-tenancy enables rapid B2B product development
+- **🏢 Enterprise Compatible**: Google OAuth + JWT authentication meets enterprise security requirements
+- **💰 Cost Efficient**: Single deployment serves unlimited organizations with perfect data isolation
+- **🔧 Maintainable**: Clear separation of concerns with authentication middleware and organization context
+- **🔌 Integration Ready**: Standard REST APIs with built-in multi-tenancy for enterprise integrations
+- **⚡ Zero Setup**: Organizations created automatically - no manual provisioning required
 
-### **Enterprise Readiness**
-- **🛡️ Security Foundation**: Input validation, CORS protection, and secure key management
-- **📊 Scalability Patterns**: Stateless design, efficient caching, and horizontal scaling support  
-- **🔄 Migration Ready**: Clean abstractions for database, authentication, and cloud services
-- **📋 Compliance Path**: Architecture supports SOC2, ISO 27001, and industry-specific requirements
+### **Enterprise Security & Compliance**
+- **🛡️ Complete Data Isolation**: Zero cross-organization data access with domain-based segregation
+- **🔐 OAuth 2.0 Authentication**: Industry-standard Google OAuth with JWT session management
+- **📊 Audit Trail Ready**: All operations include organization context for compliance logging
+- **🔄 Migration Path**: Clean abstractions support migration to dedicated databases per organization
+- **📋 Compliance Foundation**: Architecture supports SOC2, ISO 27001, GDPR, and industry-specific requirements
+- **🚨 Security by Design**: Authentication required for all data operations with automatic org verification
 
 ## 🗺️ Roadmap & Future Enhancements
 
-### **Phase 1: Core Platform** ✅
-- [x] Multi-format document processing
-- [x] RAG-powered AI chat with semantic context retrieval
-- [x] Vector store with OpenAI embeddings
-- [x] Server-side API key management
-- [x] REST API with comprehensive CRUD operations
-- [x] Real-time vector store statistics and monitoring
+### **Phase 1: Multi-Tenant Core Platform** ✅
+- [x] **Google OAuth Authentication**: Complete OAuth 2.0 integration with automatic user/org creation
+- [x] **Organization-Scoped Data**: Perfect data isolation with domain-based organization separation
+- [x] **Multi-format Document Processing**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown support
+- [x] **Organization-Aware RAG**: AI chat with semantic context limited to organization's documents
+- [x] **Isolated Vector Stores**: Per-organization vector embeddings with OpenAI text-embedding-3-small
+- [x] **JWT Session Management**: Secure HTTP-only cookies with server-side token verification
+- [x] **Protected REST APIs**: All endpoints secured with authentication middleware and org context
+- [x] **Real-time Multi-Tenant UI**: User profiles, organization dashboards, and statistics monitoring
+- [x] **Data Migration System**: Automatic migration from single-tenant to multi-tenant structure
 
-### **Phase 2: Scale & Polish** 🔄
-- [ ] Database migration (PostgreSQL + Redis)
-- [ ] Enhanced file processing pipeline
-- [ ] Advanced error handling and logging
-- [ ] Performance optimization and caching
+### **Phase 2: Enterprise Scale & Performance** 🔄
+- [ ] **Database Migration**: PostgreSQL with per-organization schemas + Redis caching
+- [ ] **Advanced File Processing**: Enhanced pipeline with batch processing and queue management
+- [ ] **Organization Admin Panel**: User management, billing, and organization settings
+- [ ] **Advanced Logging & Monitoring**: Organization-scoped audit trails and performance metrics
+- [ ] **Performance Optimization**: Vector search caching and optimized embedding storage
 
-### **Phase 3: Enterprise Features** 📋
-- [ ] User authentication and authorization
-- [ ] Multi-tenant architecture
-- [ ] Advanced analytics and reporting
-- [ ] SOC2 compliance and security auditing
+### **Phase 3: Advanced Enterprise Features** 📋
+- [ ] **Role-Based Access Control**: Admin, member, and read-only roles within organizations
+- [ ] **Organization Billing & Plans**: Subscription management with usage-based pricing
+- [ ] **Advanced Analytics**: Organization-specific usage reports and vector search analytics
+- [ ] **Compliance Automation**: SOC2 Type II, GDPR, and industry-specific compliance features
+- [ ] **API Rate Limiting**: Per-organization rate limits and usage quotas
 
-### **Phase 4: Platform Extension** 🚀
-- [ ] Microservices architecture
-- [ ] Advanced AI features and model selection
-- [ ] Real-time collaboration features
-- [ ] Mobile application support
+### **Phase 4: Platform & Ecosystem** 🚀
+- [ ] **Microservices Architecture**: Service mesh with per-organization service isolation
+- [ ] **Advanced AI Features**: Custom model selection, fine-tuning, and organization-specific prompts
+- [ ] **Real-time Collaboration**: Multi-user document editing with organization-scoped presence
+- [ ] **Mobile & Desktop Apps**: Native applications with OAuth integration
+- [ ] **Third-party Integrations**: Slack, Microsoft Teams, Google Workspace connectors
+- [ ] **Developer Ecosystem**: Organization-scoped APIs, webhooks, and marketplace
 
 ## 📚 Documentation
 
@@ -272,9 +388,26 @@ npm run lint           # Code linting and formatting
 
 ## 🤝 Contributing
 
-This project demonstrates modern full-stack development practices and enterprise architecture patterns. The codebase is designed for:
-- **Learning**: Clear examples of React, TypeScript, and Node.js best practices
-- **Extension**: Modular architecture that's easy to build upon
-- **Production**: Enterprise-ready patterns with security and scalability in mind
+This project demonstrates **modern multi-tenant SaaS architecture** with enterprise-grade security and scalability patterns. The codebase is designed for:
+
+- **Learning**: Clear examples of Google OAuth, JWT authentication, and multi-tenant data isolation
+- **B2B Product Development**: Ready-to-use patterns for organization-scoped SaaS applications
+- **Enterprise Integration**: OAuth 2.0, REST APIs, and compliance-ready architecture
+- **Production Deployment**: Complete authentication, authorization, and data isolation systems
+
+## 🏆 **Multi-Tenant Capabilities Summary**
+
+| Feature | Implementation | Benefit |
+|---------|---------------|---------|
+| **🔐 Authentication** | Google OAuth 2.0 + JWT | Industry-standard security |
+| **🏢 Organization Isolation** | Domain-based auto-creation | Zero setup, perfect isolation |
+| **📄 Document Management** | Per-org JSON storage | Complete data separation |
+| **🤖 AI & RAG** | Organization-scoped vectors | Private AI conversations |
+| **👥 User Management** | Automatic user/org creation | Seamless onboarding |
+| **🔒 API Security** | JWT middleware + org verification | Enterprise-grade protection |
+| **📊 Analytics** | Organization-specific stats | Business intelligence ready |
+| **🚀 Scalability** | Stateless design | Unlimited organizations |
+
+**Perfect for**: B2B SaaS products, enterprise document processing, multi-tenant AI applications, and organization-specific data management platforms.
 
 ---
