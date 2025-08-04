@@ -1,39 +1,44 @@
 import express from 'express'
 import OpenAI from 'openai'
 import { getVectorStore } from '../utils/vectorStore.js'
+import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
 
-// POST /api/chat - Chat with AI using RAG (Retrieval Augmented Generation)
-router.post('/', async (req, res) => {
+// POST /api/chat - Chat with AI using RAG (organization-scoped context)
+router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const { message, useContext = true, apiKey, conversationHistory = [] } = req.body
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const { message, useContext = true, conversationHistory = [] } = req.body
     
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Message is required and must be a string' })
     }
 
-    const openaiApiKey = process.env.OPENAI_API_KEY || apiKey
+    const openaiApiKey = process.env.OPENAI_API_KEY
     if (!openaiApiKey) {
-      return res.status(400).json({ error: 'OpenAI API key is required' })
+      return res.status(500).json({ error: 'OpenAI API key not configured' })
     }
 
     const openai = new OpenAI({ apiKey: openaiApiKey })
     
-    let systemPrompt = `You are a helpful AI assistant. You can help with a wide range of topics and questions. Be conversational, helpful, and provide clear, well-structured responses.
+    let systemPrompt = `You are a helpful AI assistant for ${req.organization.name}. You can help with a wide range of topics and questions. Be conversational, helpful, and provide clear, well-structured responses.
 
-When you have access to document context about the user, maintain consistency across the conversation. If you learn something about the user from the context (like their location), remember that information for the duration of the conversation.`
+When you have access to document context from the organization, maintain consistency across the conversation. The documents you have access to belong to ${req.organization.name} and should be treated as internal company knowledge.`
     
     let contextInfo = ''
     let searchResults: any[] = []
     
-    // If context is enabled, perform vector search to find relevant documents
+    // If context is enabled, perform vector search within organization's documents
     if (useContext) {
       try {
-        const vectorStore = getVectorStore(openaiApiKey)
-        console.log(`Performing vector search for: "${message}"`)
+        const vectorStore = getVectorStore(req.organization.domain, openaiApiKey)
+        console.log(`🤖 Performing vector search for ${req.organization.domain}: "${message}"`)
         searchResults = await vectorStore.searchSimilar(message, 3, 0.25)
-        console.log(`Vector search found ${searchResults.length} results`)
+        console.log(`Vector search found ${searchResults.length} results for ${req.organization.domain}`)
         
         if (searchResults.length > 0) {
           console.log('Search results:', searchResults.map(r => ({ 
@@ -118,6 +123,8 @@ ${contextInfo}`
         message: response,
         contextUsed: useContext && contextInfo.length > 0,
         contextSources: useContext ? searchResults.map((r: any) => r.chunk.metadata.title) : [],
+        organizationDomain: req.organization.domain,
+        organizationName: req.organization.name
       })
     }
     

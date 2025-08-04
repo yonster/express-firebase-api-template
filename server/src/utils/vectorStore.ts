@@ -24,29 +24,38 @@ export interface VectorSearchResult {
 export class VectorStore {
   private openai: OpenAI
   private vectorsPath: string
+  private organizationDomain: string
   private chunks: DocumentChunk[] = []
 
-  constructor(openaiApiKey?: string) {
+  constructor(organizationDomain: string, openaiApiKey?: string) {
     this.openai = new OpenAI({
       apiKey: openaiApiKey || process.env.OPENAI_API_KEY
     })
-    this.vectorsPath = path.join(process.cwd(), 'data', 'vectors.json')
+    this.organizationDomain = organizationDomain
+    // Each organization gets its own vector store file
+    this.vectorsPath = path.join(process.cwd(), 'data', 'vectors', `${organizationDomain}.json`)
     this.loadVectors()
   }
 
   private async loadVectors(): Promise<void> {
     try {
+      // Ensure vectors directory exists
+      await fs.mkdir(path.dirname(this.vectorsPath), { recursive: true })
+      
       const data = await fs.readFile(this.vectorsPath, 'utf-8')
       this.chunks = JSON.parse(data)
-      console.log(`Loaded ${this.chunks.length} vector chunks`)
+      console.log(`📚 Loaded ${this.chunks.length} vector chunks for ${this.organizationDomain}`)
     } catch (error) {
-      console.log('No existing vectors found, starting fresh')
+      console.log(`📚 No existing vectors found for ${this.organizationDomain}, starting fresh`)
       this.chunks = []
     }
   }
 
   private async saveVectors(): Promise<void> {
+    // Ensure vectors directory exists
+    await fs.mkdir(path.dirname(this.vectorsPath), { recursive: true })
     await fs.writeFile(this.vectorsPath, JSON.stringify(this.chunks, null, 2))
+    console.log(`💾 Saved ${this.chunks.length} vector chunks for ${this.organizationDomain}`)
   }
 
   private chunkText(text: string, maxChunkSize: number = 1000): string[] {
@@ -211,12 +220,41 @@ export class VectorStore {
   }
 }
 
-// Singleton instance
-let vectorStoreInstance: VectorStore | null = null
+// Organization-specific vector store instances
+const vectorStoreInstances: Map<string, VectorStore> = new Map()
 
-export const getVectorStore = (openaiApiKey?: string): VectorStore => {
-  if (!vectorStoreInstance) {
-    vectorStoreInstance = new VectorStore(openaiApiKey)
+export const getVectorStore = (organizationDomain: string, openaiApiKey?: string): VectorStore => {
+  if (!vectorStoreInstances.has(organizationDomain)) {
+    vectorStoreInstances.set(organizationDomain, new VectorStore(organizationDomain, openaiApiKey))
   }
-  return vectorStoreInstance
+  return vectorStoreInstances.get(organizationDomain)!
+}
+
+// Helper function to get organization stats across all orgs (for admin purposes)
+export const getAllOrganizationStats = async (): Promise<{[domain: string]: any}> => {
+  const stats: {[domain: string]: any} = {}
+  
+  // Read all vector files in the vectors directory
+  try {
+    const vectorsDir = path.join(process.cwd(), 'data', 'vectors')
+    await fs.mkdir(vectorsDir, { recursive: true })
+    const files = await fs.readdir(vectorsDir)
+    
+    for (const file of files) {
+      if (file.endsWith('.json')) {
+        const domain = file.replace('.json', '')
+        try {
+          const vectorStore = getVectorStore(domain)
+          stats[domain] = await vectorStore.getStats()
+        } catch (error) {
+          console.error(`Error getting stats for ${domain}:`, error)
+          stats[domain] = { error: 'Failed to load stats' }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Error reading vector directories:', error)
+  }
+  
+  return stats
 }

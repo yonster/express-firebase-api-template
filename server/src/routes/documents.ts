@@ -5,11 +5,13 @@ import path from 'path'
 import multer from 'multer'
 import { processFile, getSupportedTypes, isFileSupported } from '../utils/fileProcessor.js'
 import { getVectorStore } from '../utils/vectorStore.js'
+import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
 
 interface Document {
   id: string
+  organizationDomain: string  // NEW: Organization isolation
   title: string
   content: string
   createdAt: string
@@ -19,10 +21,14 @@ interface Document {
   fileSize?: number
 }
 
-// Simple file-based storage for demo purposes
+// Organization-scoped file storage
 const DATA_DIR = path.join(process.cwd(), 'data')
-const DOCUMENTS_FILE = path.join(DATA_DIR, 'documents.json')
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
+
+// Get organization-specific documents file path
+const getDocumentsFile = (organizationDomain: string): string => {
+  return path.join(DATA_DIR, 'documents', `${organizationDomain}.json`)
+}
 
 // Configure multer for file uploads
 const upload = multer({
@@ -54,21 +60,31 @@ const ensureDataDir = async () => {
   }
 }
 
-// Load documents from file
-const loadDocuments = async (): Promise<Document[]> => {
+// Load documents for a specific organization
+const loadDocuments = async (organizationDomain: string): Promise<Document[]> => {
   try {
     await ensureDataDir()
-    const data = await fs.readFile(DOCUMENTS_FILE, 'utf-8')
+    const documentsFile = getDocumentsFile(organizationDomain)
+    
+    // Ensure documents directory exists
+    await fs.mkdir(path.dirname(documentsFile), { recursive: true })
+    
+    const data = await fs.readFile(documentsFile, 'utf-8')
     return JSON.parse(data)
   } catch {
     return []
   }
 }
 
-// Save documents to file
-const saveDocuments = async (documents: Document[]): Promise<void> => {
+// Save documents for a specific organization
+const saveDocuments = async (organizationDomain: string, documents: Document[]): Promise<void> => {
   await ensureDataDir()
-  await fs.writeFile(DOCUMENTS_FILE, JSON.stringify(documents, null, 2))
+  const documentsFile = getDocumentsFile(organizationDomain)
+  
+  // Ensure documents directory exists
+  await fs.mkdir(path.dirname(documentsFile), { recursive: true })
+  
+  await fs.writeFile(documentsFile, JSON.stringify(documents, null, 2))
 }
 
 // GET /api/documents/supported-types - Get supported file types
@@ -79,21 +95,27 @@ router.get('/supported-types', (req, res) => {
   })
 })
 
-// GET /api/documents/vector-info - Get vector store info (no API key required)
-router.get('/vector-info', async (req, res) => {
+// GET /api/documents/vector-info - Get vector store info for organization
+router.get('/vector-info', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const vectorsPath = path.join(process.cwd(), 'data', 'vectors.json')
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const vectorsPath = path.join(process.cwd(), 'data', 'vectors', `${req.organization.domain}.json`)
     let vectorInfo: {
       vectorFileExists: boolean
       fileSize: number
       documentsProcessed: number
       totalChunks?: number
       message: string
+      organizationDomain: string
     } = {
       vectorFileExists: false,
       fileSize: 0,
       documentsProcessed: 0,
-      message: 'Vector store not initialized'
+      message: 'Vector store not initialized for your organization',
+      organizationDomain: req.organization.domain
     }
     
     try {
@@ -107,7 +129,8 @@ router.get('/vector-info', async (req, res) => {
         fileSize: stats.size,
         documentsProcessed: uniqueDocuments.size,
         totalChunks: chunks.length,
-        message: `Vector store contains ${chunks.length} chunks from ${uniqueDocuments.size} documents`
+        message: `Vector store contains ${chunks.length} chunks from ${uniqueDocuments.size} documents`,
+        organizationDomain: req.organization.domain
       }
     } catch (error) {
       // File doesn't exist or can't be read - use default values
@@ -120,20 +143,28 @@ router.get('/vector-info', async (req, res) => {
   }
 })
 
-// GET /api/documents/vector-stats - Get vector store statistics (requires API key)
-router.get('/vector-stats', async (req, res) => {
+// GET /api/documents/vector-stats - Get vector store statistics for organization
+router.get('/vector-stats', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const apiKey = req.headers['x-openai-api-key'] as string || process.env.OPENAI_API_KEY
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const apiKey = process.env.OPENAI_API_KEY
     if (!apiKey) {
-      return res.status(400).json({ 
-        error: 'OpenAI API key required',
-        message: 'Please provide API key in X-OpenAI-API-Key header or set OPENAI_API_KEY environment variable'
+      return res.status(500).json({ 
+        error: 'OpenAI API key not configured',
+        message: 'Please set OPENAI_API_KEY environment variable'
       })
     }
     
-    const vectorStore = getVectorStore(apiKey)
+    const vectorStore = getVectorStore(req.organization.domain, apiKey)
     const stats = await vectorStore.getStats()
-    res.json(stats)
+    res.json({
+      ...stats,
+      organizationDomain: req.organization.domain,
+      organizationName: req.organization.name
+    })
   } catch (error) {
     console.error('Error getting vector stats:', error)
     const message = error instanceof Error ? error.message : 'Failed to get vector statistics'
@@ -141,10 +172,14 @@ router.get('/vector-stats', async (req, res) => {
   }
 })
 
-// GET /api/documents - Get all documents
-router.get('/', async (req, res) => {
+// GET /api/documents - Get all documents for organization
+router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const documents = await loadDocuments()
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const documents = await loadDocuments(req.organization.domain)
     res.json(documents)
   } catch (error) {
     console.error('Error loading documents:', error)
@@ -152,14 +187,23 @@ router.get('/', async (req, res) => {
   }
 })
 
-// GET /api/documents/:id - Get a specific document
-router.get('/:id', async (req, res) => {
+// GET /api/documents/:id - Get a specific document from organization
+router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const documents = await loadDocuments()
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const documents = await loadDocuments(req.organization.domain)
     const document = documents.find(doc => doc.id === req.params.id)
     
     if (!document) {
       return res.status(404).json({ error: 'Document not found' })
+    }
+    
+    // Verify document belongs to user's organization
+    if (document.organizationDomain !== req.organization.domain) {
+      return res.status(403).json({ error: 'Access denied to document from different organization' })
     }
     
     res.json(document)
@@ -169,18 +213,23 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-// POST /api/documents - Create a new document
-router.post('/', async (req, res) => {
+// POST /api/documents - Create a new document in organization
+router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
     const { title, content } = req.body
     
     if (!title || !content) {
       return res.status(400).json({ error: 'Title and content are required' })
     }
     
-    const documents = await loadDocuments()
+    const documents = await loadDocuments(req.organization.domain)
     const newDocument: Document = {
       id: uuidv4(),
+      organizationDomain: req.organization.domain,  // Bind to organization
       title: title.trim(),
       content: content.trim(),
       createdAt: new Date().toISOString(),
@@ -188,13 +237,13 @@ router.post('/', async (req, res) => {
     }
     
     documents.push(newDocument)
-    await saveDocuments(documents)
+    await saveDocuments(req.organization.domain, documents)
     
-    // Add to vector store
+    // Add to organization's vector store
     try {
-      const vectorStore = getVectorStore()
+      const vectorStore = getVectorStore(req.organization.domain)
       await vectorStore.addDocument(newDocument)
-      console.log(`Added document ${newDocument.title} to vector store`)
+      console.log(`📄 Added document ${newDocument.title} to vector store for ${req.organization.domain}`)
     } catch (vectorError) {
       console.error('Error adding document to vector store:', vectorError)
       // Continue without vector store - don't fail the document creation
@@ -207,15 +256,19 @@ router.post('/', async (req, res) => {
   }
 })
 
-// POST /api/documents/upload - Upload and process a file
-router.post('/upload', upload.single('file'), async (req, res) => {
+// POST /api/documents/upload - Upload and process a file for organization
+router.post('/upload', authenticateToken, upload.single('file'), async (req: AuthenticatedRequest, res) => {
   try {
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
     const file = req.file
     if (!file) {
       return res.status(400).json({ error: 'No file uploaded' })
     }
 
-    console.log('Upload received:', {
+    console.log(`📤 Upload received for ${req.organization.domain}:`, {
       originalname: file.originalname,
       mimetype: file.mimetype,
       size: file.size,
@@ -225,9 +278,10 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     // Process the uploaded file
     const processedFile = await processFile(file.path, file.originalname, file.mimetype)
     
-    const documents = await loadDocuments()
+    const documents = await loadDocuments(req.organization.domain)
     const newDocument: Document = {
       id: uuidv4(),
+      organizationDomain: req.organization.domain,  // Bind to organization
       title: processedFile.title,
       content: processedFile.content,
       fileName: processedFile.fileName,
@@ -238,13 +292,13 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     }
     
     documents.push(newDocument)
-    await saveDocuments(documents)
+    await saveDocuments(req.organization.domain, documents)
     
-    // Add to vector store
+    // Add to organization's vector store
     try {
-      const vectorStore = getVectorStore()
+      const vectorStore = getVectorStore(req.organization.domain)
       await vectorStore.addDocument(newDocument)
-      console.log(`Added uploaded document ${newDocument.title} to vector store`)
+      console.log(`📄 Added uploaded document ${newDocument.title} to vector store for ${req.organization.domain}`)
     } catch (vectorError) {
       console.error('Error adding uploaded document to vector store:', vectorError)
       // Continue without vector store - don't fail the document creation
@@ -266,15 +320,24 @@ router.post('/upload', upload.single('file'), async (req, res) => {
   }
 })
 
-// PUT /api/documents/:id - Update a document
-router.put('/:id', async (req, res) => {
+// PUT /api/documents/:id - Update a document in organization
+router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
     const { title, content } = req.body
-    const documents = await loadDocuments()
+    const documents = await loadDocuments(req.organization.domain)
     const docIndex = documents.findIndex(doc => doc.id === req.params.id)
     
     if (docIndex === -1) {
       return res.status(404).json({ error: 'Document not found' })
+    }
+    
+    // Verify document belongs to user's organization
+    if (documents[docIndex].organizationDomain !== req.organization.domain) {
+      return res.status(403).json({ error: 'Access denied to document from different organization' })
     }
     
     if (title !== undefined) {
@@ -287,14 +350,14 @@ router.put('/:id', async (req, res) => {
     
     documents[docIndex].updatedAt = new Date().toISOString()
     
-    await saveDocuments(documents)
+    await saveDocuments(req.organization.domain, documents)
     
-    // Update in vector store if content changed
+    // Update in organization's vector store if content changed
     if (content !== undefined) {
       try {
-        const vectorStore = getVectorStore()
+        const vectorStore = getVectorStore(req.organization.domain)
         await vectorStore.addDocument(documents[docIndex]) // This will replace existing chunks
-        console.log(`Updated document ${documents[docIndex].title} in vector store`)
+        console.log(`📝 Updated document ${documents[docIndex].title} in vector store for ${req.organization.domain}`)
       } catch (vectorError) {
         console.error('Error updating document in vector store:', vectorError)
         // Continue without vector store - don't fail the document update
@@ -308,27 +371,36 @@ router.put('/:id', async (req, res) => {
   }
 })
 
-// DELETE /api/documents/:id - Delete a document
-router.delete('/:id', async (req, res) => {
+// DELETE /api/documents/:id - Delete a document from organization
+router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    const documents = await loadDocuments()
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
+    const documents = await loadDocuments(req.organization.domain)
     const docIndex = documents.findIndex(doc => doc.id === req.params.id)
     
     if (docIndex === -1) {
       return res.status(404).json({ error: 'Document not found' })
     }
     
+    // Verify document belongs to user's organization
+    if (documents[docIndex].organizationDomain !== req.organization.domain) {
+      return res.status(403).json({ error: 'Access denied to document from different organization' })
+    }
+    
     const documentId = documents[docIndex].id
     const documentTitle = documents[docIndex].title
     
     documents.splice(docIndex, 1)
-    await saveDocuments(documents)
+    await saveDocuments(req.organization.domain, documents)
     
-    // Remove from vector store
+    // Remove from organization's vector store
     try {
-      const vectorStore = getVectorStore()
+      const vectorStore = getVectorStore(req.organization.domain)
       await vectorStore.removeDocument(documentId)
-      console.log(`Removed document ${documentTitle} from vector store`)
+      console.log(`🗑️ Removed document ${documentTitle} from vector store for ${req.organization.domain}`)
     } catch (vectorError) {
       console.error('Error removing document from vector store:', vectorError)
       // Continue without vector store - don't fail the document deletion
@@ -341,28 +413,35 @@ router.delete('/:id', async (req, res) => {
   }
 })
 
-// POST /api/documents/search - Vector similarity search
-router.post('/search', async (req, res) => {
+// POST /api/documents/search - Vector similarity search within organization
+router.post('/search', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
+    if (!req.organization) {
+      return res.status(401).json({ error: 'Organization context required' })
+    }
+
     const { query, limit = 5, minSimilarity = 0.7 } = req.body
     
     if (!query || typeof query !== 'string') {
       return res.status(400).json({ error: 'Query is required and must be a string' })
     }
     
-    const apiKey = req.headers['x-openai-api-key'] as string || process.env.OPENAI_API_KEY
+    const apiKey = process.env.OPENAI_API_KEY
     if (!apiKey) {
-      return res.status(400).json({ 
-        error: 'OpenAI API key required',
-        message: 'Please provide API key in X-OpenAI-API-Key header or set OPENAI_API_KEY environment variable'
+      return res.status(500).json({ 
+        error: 'OpenAI API key not configured',
+        message: 'Please set OPENAI_API_KEY environment variable'
       })
     }
     
-    const vectorStore = getVectorStore(apiKey)
+    const vectorStore = getVectorStore(req.organization.domain, apiKey)
     const results = await vectorStore.searchSimilar(query, limit, minSimilarity)
+    
+    console.log(`🔍 Vector search in ${req.organization.domain}: "${query}" found ${results.length} results`)
     
     res.json({
       query,
+      organizationDomain: req.organization.domain,
       results: results.map(result => ({
         documentId: result.chunk.documentId,
         content: result.chunk.content,
