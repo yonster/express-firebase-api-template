@@ -39,3 +39,4 @@ fabrion*
 # Additional sensitive files
 CLAUDE.local.md
 context.md
+node_modules
