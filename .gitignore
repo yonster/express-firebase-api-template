@@ -24,8 +24,12 @@ build/
 *.log
 npm-debug.log*
 
-# Runtime data
+# Runtime data - NEVER commit user data or PII
 server/data/uploads/
+server/data/users.json
+server/data/organizations.json
+server/data/documents/
+server/data/vectors/
 
 # Temporary files
 *.tmp

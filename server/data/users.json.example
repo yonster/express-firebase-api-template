@@ -1,0 +1,11 @@
+[
+  {
+    "id": "example-uuid-1234-5678-9abc-def123456789",
+    "email": "user@example.com",
+    "name": "Example User",
+    "picture": "https://example.com/avatar.jpg",
+    "domain": "example.com",
+    "createdAt": "2025-01-01T00:00:00.000Z",
+    "lastLoginAt": "2025-01-01T00:00:00.000Z"
+  }
+]
