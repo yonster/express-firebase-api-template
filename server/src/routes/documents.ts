@@ -4,6 +4,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import multer from 'multer'
 import { processFile, getSupportedTypes, isFileSupported } from '../utils/fileProcessor.js'
+import { getVectorStore } from '../utils/vectorStore.js'
 
 const router = express.Router()
 
@@ -78,6 +79,68 @@ router.get('/supported-types', (req, res) => {
   })
 })
 
+// GET /api/documents/vector-info - Get vector store info (no API key required)
+router.get('/vector-info', async (req, res) => {
+  try {
+    const vectorsPath = path.join(process.cwd(), 'data', 'vectors.json')
+    let vectorInfo: {
+      vectorFileExists: boolean
+      fileSize: number
+      documentsProcessed: number
+      totalChunks?: number
+      message: string
+    } = {
+      vectorFileExists: false,
+      fileSize: 0,
+      documentsProcessed: 0,
+      message: 'Vector store not initialized'
+    }
+    
+    try {
+      const stats = await fs.stat(vectorsPath)
+      const data = await fs.readFile(vectorsPath, 'utf-8')
+      const chunks = JSON.parse(data)
+      const uniqueDocuments = new Set(chunks.map((chunk: any) => chunk.documentId))
+      
+      vectorInfo = {
+        vectorFileExists: true,
+        fileSize: stats.size,
+        documentsProcessed: uniqueDocuments.size,
+        totalChunks: chunks.length,
+        message: `Vector store contains ${chunks.length} chunks from ${uniqueDocuments.size} documents`
+      }
+    } catch (error) {
+      // File doesn't exist or can't be read - use default values
+    }
+    
+    res.json(vectorInfo)
+  } catch (error) {
+    console.error('Error getting vector info:', error)
+    res.status(500).json({ error: 'Failed to get vector information' })
+  }
+})
+
+// GET /api/documents/vector-stats - Get vector store statistics (requires API key)
+router.get('/vector-stats', async (req, res) => {
+  try {
+    const apiKey = req.headers['x-openai-api-key'] as string || process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      return res.status(400).json({ 
+        error: 'OpenAI API key required',
+        message: 'Please provide API key in X-OpenAI-API-Key header or set OPENAI_API_KEY environment variable'
+      })
+    }
+    
+    const vectorStore = getVectorStore(apiKey)
+    const stats = await vectorStore.getStats()
+    res.json(stats)
+  } catch (error) {
+    console.error('Error getting vector stats:', error)
+    const message = error instanceof Error ? error.message : 'Failed to get vector statistics'
+    res.status(500).json({ error: message })
+  }
+})
+
 // GET /api/documents - Get all documents
 router.get('/', async (req, res) => {
   try {
@@ -127,6 +190,16 @@ router.post('/', async (req, res) => {
     documents.push(newDocument)
     await saveDocuments(documents)
     
+    // Add to vector store
+    try {
+      const vectorStore = getVectorStore()
+      await vectorStore.addDocument(newDocument)
+      console.log(`Added document ${newDocument.title} to vector store`)
+    } catch (vectorError) {
+      console.error('Error adding document to vector store:', vectorError)
+      // Continue without vector store - don't fail the document creation
+    }
+    
     res.status(201).json(newDocument)
   } catch (error) {
     console.error('Error creating document:', error)
@@ -167,6 +240,16 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     documents.push(newDocument)
     await saveDocuments(documents)
     
+    // Add to vector store
+    try {
+      const vectorStore = getVectorStore()
+      await vectorStore.addDocument(newDocument)
+      console.log(`Added uploaded document ${newDocument.title} to vector store`)
+    } catch (vectorError) {
+      console.error('Error adding uploaded document to vector store:', vectorError)
+      // Continue without vector store - don't fail the document creation
+    }
+    
     res.status(201).json(newDocument)
   } catch (error) {
     console.error('Error uploading document:', {
@@ -205,6 +288,19 @@ router.put('/:id', async (req, res) => {
     documents[docIndex].updatedAt = new Date().toISOString()
     
     await saveDocuments(documents)
+    
+    // Update in vector store if content changed
+    if (content !== undefined) {
+      try {
+        const vectorStore = getVectorStore()
+        await vectorStore.addDocument(documents[docIndex]) // This will replace existing chunks
+        console.log(`Updated document ${documents[docIndex].title} in vector store`)
+      } catch (vectorError) {
+        console.error('Error updating document in vector store:', vectorError)
+        // Continue without vector store - don't fail the document update
+      }
+    }
+    
     res.json(documents[docIndex])
   } catch (error) {
     console.error('Error updating document:', error)
@@ -222,13 +318,62 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Document not found' })
     }
     
+    const documentId = documents[docIndex].id
+    const documentTitle = documents[docIndex].title
+    
     documents.splice(docIndex, 1)
     await saveDocuments(documents)
+    
+    // Remove from vector store
+    try {
+      const vectorStore = getVectorStore()
+      await vectorStore.removeDocument(documentId)
+      console.log(`Removed document ${documentTitle} from vector store`)
+    } catch (vectorError) {
+      console.error('Error removing document from vector store:', vectorError)
+      // Continue without vector store - don't fail the document deletion
+    }
     
     res.status(204).send()
   } catch (error) {
     console.error('Error deleting document:', error)
     res.status(500).json({ error: 'Failed to delete document' })
+  }
+})
+
+// POST /api/documents/search - Vector similarity search
+router.post('/search', async (req, res) => {
+  try {
+    const { query, limit = 5, minSimilarity = 0.7 } = req.body
+    
+    if (!query || typeof query !== 'string') {
+      return res.status(400).json({ error: 'Query is required and must be a string' })
+    }
+    
+    const apiKey = req.headers['x-openai-api-key'] as string || process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      return res.status(400).json({ 
+        error: 'OpenAI API key required',
+        message: 'Please provide API key in X-OpenAI-API-Key header or set OPENAI_API_KEY environment variable'
+      })
+    }
+    
+    const vectorStore = getVectorStore(apiKey)
+    const results = await vectorStore.searchSimilar(query, limit, minSimilarity)
+    
+    res.json({
+      query,
+      results: results.map(result => ({
+        documentId: result.chunk.documentId,
+        content: result.chunk.content,
+        similarity: result.similarity,
+        metadata: result.chunk.metadata
+      }))
+    })
+  } catch (error) {
+    console.error('Error performing vector search:', error)
+    const message = error instanceof Error ? error.message : 'Failed to perform search'
+    res.status(500).json({ error: message })
   }
 })
 
