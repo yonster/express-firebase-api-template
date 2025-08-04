@@ -1,25 +1,30 @@
 # abFab - AI Document Processing Assistant
 
-A modern AI-powered document management and processing platform showcasing enterprise-ready architecture patterns. Built with React 18, TypeScript, Express.js, and OpenAI integration to demonstrate scalable full-stack development practices.
+A modern AI-powered document management and processing platform with **Retrieval Augmented Generation (RAG)** capabilities. Built with React 18, TypeScript, Express.js, and OpenAI GPT-4o integration to demonstrate enterprise-ready architecture patterns and advanced semantic search functionality.
 
 ## ✨ Key Features
 
-### 🤖 **AI-Powered Document Processing**
+### 🤖 **AI-Powered Document Processing with RAG**
 - **Multi-Format Support**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown
 - **Intelligent Text Extraction**: Advanced parsing with pdfjs-dist, mammoth, and xlsx libraries
-- **Context-Aware AI Chat**: OpenAI GPT-3.5 integration with document context injection
-- **Real-time Processing**: Queue-based file processing with progress tracking
+- **RAG-Enhanced AI Chat**: OpenAI GPT-4o with intelligent document context retrieval
+- **Vector Search**: Semantic similarity search using OpenAI embeddings (text-embedding-3-small)
+- **Smart Chunking**: Sentence-based document segmentation for optimal context retrieval
+- **Real-time Processing**: Automatic document indexing and vector store updates
 
-### 📄 **Document Management**
+### 📄 **Advanced Document Management**
 - **Complete CRUD Operations**: Create, read, update, delete documents via REST API
 - **Drag-and-Drop Upload**: Intuitive file upload with validation and progress indicators
-- **Smart Storage**: JSON-based development storage with migration path to cloud databases
+- **Vector Store Integration**: Automatic document indexing for semantic search
+- **Real-time Statistics**: Live monitoring of vector store performance and document indexing
+- **Smart Storage**: JSON-based development storage with vector embeddings persistence
 - **File Type Validation**: Client and server-side validation for supported formats
 
 ### 🔐 **Security & Privacy**
-- **Client-Side API Key Management**: Secure localStorage-based OpenAI key storage
-- **Input Validation**: Comprehensive file type, size, and content validation
+- **Server-Side API Key Management**: Secure environment variable-based OpenAI key storage
+- **Input Validation**: Comprehensive file type, size, and content validation  
 - **CORS Protection**: Configurable origin controls for secure API access
+- **Vector Store Security**: Isolated embeddings storage with graceful error handling
 - **Automatic Cleanup**: Temporary file removal and memory management
 
 ### 🎨 **Modern UI/UX**
@@ -33,13 +38,19 @@ A modern AI-powered document management and processing platform showcasing enter
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   React Client  │◄──►│  Express Server │◄──►│   OpenAI API    │
-│   (Port 3000)   │    │   (Port 8080)   │    │   (External)    │
+│   (Port 3000)   │    │   (Port 8080)   │    │  (GPT-4o + TE)  │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+         │                       │                       │
+         ▼                       ▼                       ▼
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│ TanStack Query  │    │ Vector Store    │    │ RAG Pipeline    │
+│ State Mgmt      │    │ (Embeddings)    │    │ Context Search  │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
          │                       │                       │
          ▼                       ▼                       ▼
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │ localStorage    │    │ File Storage    │    │ Document        │
-│ (API Keys)      │    │ (JSON + Files)  │    │ Processing      │
+│ (Preferences)   │    │ (JSON + Files)  │    │ Processing      │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
 ```
 
@@ -50,22 +61,26 @@ abFab/
 │   ├── src/
 │   │   ├── components/        # React components
 │   │   │   ├── DocumentManager.tsx    # Document CRUD interface
-│   │   │   ├── ChatBot.tsx            # AI chat with context
+│   │   │   ├── ChatBot.tsx            # AI chat with RAG context
 │   │   │   ├── FileUpload.tsx         # Drag-and-drop upload
+│   │   │   ├── VectorStatsBox.tsx     # Vector store statistics
 │   │   │   └── ApiKeyModal.tsx        # Secure key management
 │   │   ├── lib/              # Core utilities
-│   │   │   ├── openai.ts             # OpenAI API integration
+│   │   │   ├── openai.ts             # RAG chat API integration
 │   │   │   └── storage-manager.ts    # Browser storage abstraction
 │   │   └── pages/            # Application routes
 ├── server/                    # Express.js + TypeScript
 │   ├── src/
 │   │   ├── routes/           # REST API endpoints
-│   │   │   └── documents.ts          # Document CRUD operations
+│   │   │   ├── documents.ts          # Document CRUD + vector sync
+│   │   │   └── chat.ts               # RAG-powered chat endpoint
 │   │   ├── utils/            # Business logic
-│   │   │   └── fileProcessor.ts      # Multi-format file processing
+│   │   │   ├── fileProcessor.ts      # Multi-format file processing
+│   │   │   └── vectorStore.ts        # Vector embeddings & search
 │   │   └── index.ts          # Server entry point
 │   └── data/                 # Development storage
 │       ├── documents.json            # Document metadata
+│       ├── vectors.json              # Vector embeddings store
 │       └── uploads/                  # Temporary file processing
 └── shared/                   # Common TypeScript types
 ```
@@ -93,15 +108,17 @@ npm run dev
 ```
 
 ### 🔑 API Key Configuration
-The application uses **client-side API key storage** for security and privacy:
+The application uses **server-side API key management** for streamlined development:
 
-1. **Open the app** at `http://localhost:3000`
-2. **API Key Modal** appears automatically on first visit
-3. **Enter your OpenAI API key** (starts with `sk-...`)
-4. **Key is stored locally** in your browser's localStorage
-5. **Start chatting** with your documents!
+1. **Set environment variable** in `server/.env`:
+   ```bash
+   OPENAI_API_KEY=sk-proj-your-api-key-here
+   ```
+2. **Start the application** with `npm run dev`
+3. **No client-side setup required** - API key is handled server-side
+4. **Start chatting** with your documents immediately!
 
-> 🔒 **Privacy**: Your API key never leaves your browser and is never sent to our servers.
+> 🔒 **Security**: API key is securely stored server-side and never exposed to the client.
 
 ## 📖 How to Use
 
@@ -129,7 +146,10 @@ The application uses **client-side API key storage** for security and privacy:
 Perfect for integration and automation:
 
 ```bash
+# System & Health
 GET    /api/health                     # System health check
+
+# Document Management
 GET    /api/documents                  # List all documents
 GET    /api/documents/:id              # Get specific document
 POST   /api/documents                  # Create new document (manual)
@@ -137,6 +157,14 @@ POST   /api/documents/upload           # Upload & process file
 PUT    /api/documents/:id              # Update document
 DELETE /api/documents/:id              # Delete document
 GET    /api/documents/supported-types  # Get supported file formats
+
+# Vector Store & RAG
+GET    /api/documents/vector-info      # Vector store basic info
+GET    /api/documents/vector-stats     # Detailed vector statistics
+POST   /api/documents/search           # Vector similarity search
+
+# AI Chat
+POST   /api/chat                       # RAG-powered chat with documents
 ```
 
 ## 🛠️ Development Commands
@@ -179,14 +207,16 @@ npm run lint           # Code linting and formatting
 - **React Hooks** - Modern state management patterns
 
 ### **AI & Document Processing**
-- **OpenAI API (GPT-3.5)** - Industry-leading language model integration
+- **OpenAI API (GPT-4o)** - Latest language model with enhanced reasoning
+- **OpenAI Embeddings (text-embedding-3-small)** - Semantic vector search
 - **pdfjs-dist** - Mozilla's PDF.js for robust PDF text extraction
 - **mammoth** - Microsoft Word (.docx) document processing  
 - **xlsx** - Excel spreadsheet parsing and data extraction
 
 ### **Storage & Data**
 - **File-based JSON** - Development storage with atomic operations
-- **localStorage** - Secure client-side API key management
+- **Vector Embeddings Store** - Persistent semantic search index
+- **Server-side Environment** - Secure API key and configuration management
 - **Future-ready** - Clean abstractions for cloud database migration
 
 ## 🎯 Strategic Advantages
@@ -208,9 +238,11 @@ npm run lint           # Code linting and formatting
 
 ### **Phase 1: Core Platform** ✅
 - [x] Multi-format document processing
-- [x] AI chat with context injection  
-- [x] Secure client-side API key management
+- [x] RAG-powered AI chat with semantic context retrieval
+- [x] Vector store with OpenAI embeddings
+- [x] Server-side API key management
 - [x] REST API with comprehensive CRUD operations
+- [x] Real-time vector store statistics and monitoring
 
 ### **Phase 2: Scale & Polish** 🔄
 - [ ] Database migration (PostgreSQL + Redis)
