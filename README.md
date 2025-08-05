@@ -155,33 +155,45 @@ abFab/
 
 ### 🚀 Deployment Options
 
-#### **Option 1: Production Deployment (Firebase + Google Cloud)**
+#### **Option 1: Automated Production Deployment (Recommended)**
 ```bash
 # Prerequisites: Firebase CLI + Google Cloud SDK installed
-# Production deployment uses Firebase Hosting + Cloud Run + Firestore
+# Automated deployment with health checks and validation
+
+# Quick development deployment
+npm run deploy:dev
+
+# Standard production deployment
+npm run deploy
+
+# Advanced production deployment with rollback capability
+npm run deploy:production
+
+# Staging environment deployment
+npm run deploy:staging
+
+# 🌐 Production URLs:
+# Frontend: https://abfab-2025.web.app
+# Backend API: https://abfab-server-478313796422.us-central1.run.app
+```
+
+#### **Option 2: Manual Production Deployment**
+```bash
+# Prerequisites: Firebase CLI + Google Cloud SDK installed
+# Manual deployment for custom configurations
 
 # 1. Set up Firebase project
 firebase login
 firebase init
 
-# 2. Configure production environment variables in Google Cloud Run:
-# - OPENAI_API_KEY: Your OpenAI API key  
-# - GOOGLE_CLIENT_ID: OAuth client ID from Google Cloud Console
-# - GOOGLE_CLIENT_SECRET: OAuth client secret
-# - GOOGLE_CALLBACK_URL: https://your-backend-url/api/auth/google/callback
-# - FRONTEND_URL: https://your-frontend-url
-# - NODE_ENV: production
-
-# 3. Build and deploy
+# 2. Build and deploy
 npm run build
 firebase deploy --only hosting        # Deploy frontend to Firebase Hosting
 gcloud run deploy abfab-server \     # Deploy backend to Cloud Run
   --source server \
   --region us-central1
 
-# 🌐 Production URLs:
-# Frontend: https://your-project.web.app
-# Backend API: https://your-backend-url.run.app
+# See DEPLOYMENT.md for detailed manual deployment steps
 ```
 
 #### **Option 2: Local Development (Recommended for development)**
@@ -577,6 +589,7 @@ cp server/.env.template server/.env
 
 ## 📚 Documentation
 
+- **[Deployment Guide](./DEPLOYMENT.md)** - Comprehensive deployment automation and troubleshooting
 - **[Architecture Analysis](./ARCHITECTURE_ANALYSIS.md)** - Comprehensive technical evaluation and enterprise readiness assessment
 - **[Executive Walkthrough](./EXECUTIVE_WALKTHROUGH.md)** - Detailed component breakdown and strategic technology choices  
 - **[API Documentation](./API_DOCUMENTATION.md)** - Complete OpenAPI/Swagger-ready endpoint documentation
