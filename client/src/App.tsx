@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DocumentManager } from '@/components/DocumentManager'
-import { ChatBot } from '@/components/ChatBot'
+import { ChatBotWithHistory } from '@/components/ChatBotWithHistory'
 import { AuthProvider } from '@/contexts/AuthContext'
 import AuthGuard from '@/components/AuthGuard'
 import UserProfile from '@/components/UserProfile'
@@ -54,9 +54,9 @@ function App() {
             </div>
           </header>
 
-          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <main className={activeTab === 'chat' ? 'h-[calc(100vh-4rem)]' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'}>
             {activeTab === 'documents' && <DocumentManager />}
-            {activeTab === 'chat' && <ChatBot />}
+            {activeTab === 'chat' && <ChatBotWithHistory />}
           </main>
         </div>
       </AuthGuard>
