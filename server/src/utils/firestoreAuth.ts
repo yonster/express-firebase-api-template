@@ -25,11 +25,6 @@ const loadUsers = async (): Promise<User[]> => {
   }
 };
 
-// Save user to Firestore
-const saveUser = async (user: User): Promise<void> => {
-  await db.collection('users').doc(user.id).set(user);
-};
-
 // Load organizations from Firestore
 const loadOrganizations = async (): Promise<Organization[]> => {
   try {
@@ -39,11 +34,6 @@ const loadOrganizations = async (): Promise<Organization[]> => {
     console.error('Error loading organizations:', error);
     return [];
   }
-};
-
-// Save organization to Firestore
-const saveOrganization = async (organization: Organization): Promise<void> => {
-  await db.collection('organizations').doc(organization.domain).collection('info').doc('details').set(organization);
 };
 
 // Find or create organization by domain

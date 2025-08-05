@@ -1,5 +1,4 @@
 import express from 'express'
-import { v4 as uuidv4 } from 'uuid'
 import fs from 'fs/promises'
 import path from 'path'
 import multer from 'multer'
@@ -9,18 +8,6 @@ import { getDocuments, getDocument, createDocument, updateDocument, deleteDocume
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
-
-interface Document {
-  id: string
-  organizationDomain: string  // NEW: Organization isolation
-  title: string
-  content: string
-  createdAt: string
-  updatedAt: string
-  fileName?: string
-  fileType?: string
-  fileSize?: number
-}
 
 // File upload storage  
 const UPLOADS_DIR = path.join(process.cwd(), 'data', 'uploads')
@@ -40,14 +27,6 @@ const upload = multer({
   }
 })
 
-// Ensure upload directory exists
-const ensureUploadDir = async () => {
-  try {
-    await fs.access(UPLOADS_DIR)
-  } catch {
-    await fs.mkdir(UPLOADS_DIR, { recursive: true })
-  }
-}
 
 
 // GET /api/documents/supported-types - Get supported file types
@@ -258,7 +237,7 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
 
     const { title, content } = req.body
     
-    const updates: any = {}
+    const updates: Record<string, string> = {}
     if (title !== undefined) {
       updates.title = title.trim()
     }
