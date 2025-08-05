@@ -231,8 +231,8 @@ export const getVectorStore = (organizationDomain: string, openaiApiKey?: string
 }
 
 // Helper function to get organization stats across all orgs (for admin purposes)
-export const getAllOrganizationStats = async (): Promise<{[domain: string]: any}> => {
-  const stats: {[domain: string]: any} = {}
+export const getAllOrganizationStats = async (): Promise<{[domain: string]: unknown}> => {
+  const stats: {[domain: string]: unknown} = {}
   
   // Read all vector files in the vectors directory
   try {

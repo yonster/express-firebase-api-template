@@ -1,6 +1,6 @@
 import express from 'express'
 import OpenAI from 'openai'
-import { getVectorStore } from '../utils/vectorStore.js'
+import { getVectorStore, VectorSearchResult } from '../utils/vectorStore.js'
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
@@ -30,7 +30,7 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
 When you have access to document context from the organization, maintain consistency across the conversation. The documents you have access to belong to ${req.organization.name} and should be treated as internal company knowledge.`
     
     let contextInfo = ''
-    let searchResults: any[] = []
+    let searchResults: VectorSearchResult[] = []
     
     // If context is enabled, perform vector search within organization's documents
     if (useContext) {
@@ -122,7 +122,7 @@ ${contextInfo}`
       res.json({
         message: response,
         contextUsed: useContext && contextInfo.length > 0,
-        contextSources: useContext ? searchResults.map((r: any) => r.chunk.metadata.title) : [],
+        contextSources: useContext ? searchResults.map(r => r.chunk.metadata.title) : [],
         organizationDomain: req.organization.domain,
         organizationName: req.organization.name
       })

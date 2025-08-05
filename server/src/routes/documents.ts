@@ -122,7 +122,7 @@ router.get('/vector-info', authenticateToken, async (req: AuthenticatedRequest, 
       const stats = await fs.stat(vectorsPath)
       const data = await fs.readFile(vectorsPath, 'utf-8')
       const chunks = JSON.parse(data)
-      const uniqueDocuments = new Set(chunks.map((chunk: any) => chunk.documentId))
+      const uniqueDocuments = new Set(chunks.map((chunk: { documentId: string }) => chunk.documentId))
       
       vectorInfo = {
         vectorFileExists: true,

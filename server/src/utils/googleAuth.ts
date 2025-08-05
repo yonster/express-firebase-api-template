@@ -74,8 +74,16 @@ const findOrCreateOrganization = async (domain: string): Promise<Organization> =
   return organization
 }
 
+// Google OAuth profile interface
+interface GoogleProfile {
+  id: string
+  displayName: string
+  emails: { value: string }[]
+  photos: { value: string }[]
+}
+
 // Find or create user
-const findOrCreateUser = async (profile: any): Promise<User> => {
+const findOrCreateUser = async (profile: GoogleProfile): Promise<User> => {
   const users = await loadUsers()
   const email = profile.emails[0].value
   const domain = extractDomain(email)
@@ -151,7 +159,7 @@ export const configureGoogleAuth = () => {
       
       // Return the AuthenticatedUser structure
       const authResult = { user, organization }
-      return done(null, authResult as any)
+      return done(null, authResult)
     } catch (error) {
       console.error('Google OAuth error:', error)
       return done(error, false)
@@ -160,11 +168,11 @@ export const configureGoogleAuth = () => {
   
   // Since we're using session: false, we don't need serialization
   // But passport requires these to be defined
-  passport.serializeUser((user: any, done) => {
+  passport.serializeUser((user: unknown, done) => {
     done(null, user)
   })
   
-  passport.deserializeUser((user: any, done) => {
+  passport.deserializeUser((user: unknown, done) => {
     done(null, user)
   })
 }

@@ -86,7 +86,7 @@ async function migrateDocuments(): Promise<void> {
     console.log(`📄 Migrated ${newDocuments.length} documents to ${LOCALHOST_DOMAIN} organization`)
     
   } catch (error) {
-    if ((error as any).code === 'ENOENT') {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       console.log('📄 No existing documents.json file found, skipping document migration')
     } else {
       throw error
@@ -120,7 +120,7 @@ async function migrateVectorStore(): Promise<void> {
     console.log(`🔍 Migrated ${oldChunks.length} vector chunks to ${LOCALHOST_DOMAIN} organization`)
     
   } catch (error) {
-    if ((error as any).code === 'ENOENT') {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       console.log('🔍 No existing vectors.json file found, skipping vector migration')
     } else {
       throw error
