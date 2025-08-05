@@ -1,0 +1,69 @@
+rules_version='2'
+
+// Alternative Firestore Security Rules for Client-Side Authentication
+// These rules would be used if we ever implement direct client-to-Firestore access
+// Currently we use server-only admin access, so these are for reference
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions for authentication and authorization
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function getUserId() {
+      return request.auth.uid;
+    }
+    
+    function getUserEmail() {
+      return request.auth.token.email;
+    }
+    
+    function getOrgDomainFromEmail() {
+      return getUserEmail().split('@')[1];
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && getUserId() == userId;
+    }
+    
+    function isSameOrganization(orgDomain) {
+      return isAuthenticated() && getOrgDomainFromEmail() == orgDomain;
+    }
+    
+    // Global users collection - users can only access their own data
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    
+    // Global organizations collection - users can only access their org
+    match /organizations/{orgDomain} {
+      allow read: if isSameOrganization(orgDomain);
+      allow write: if false; // Only admin can modify org data
+    }
+    
+    // Organization-scoped documents - org members only
+    match /organizations/{orgDomain}/documents/{docId} {
+      allow read, write: if isSameOrganization(orgDomain);
+    }
+    
+    // Organization-scoped vectors - org members only  
+    match /organizations/{orgDomain}/vectors/{vectorId} {
+      allow read, write: if isSameOrganization(orgDomain);
+    }
+    
+    // Organization-scoped chat sessions - user can only access their own sessions
+    match /organizations/{orgDomain}/chatSessions/{sessionId} {
+      allow read, write: if isSameOrganization(orgDomain) 
+                       && resource.data.userId == getUserId();
+      allow create: if isSameOrganization(orgDomain)
+                 && request.resource.data.userId == getUserId();
+    }
+    
+    // Deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
