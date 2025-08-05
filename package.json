@@ -11,7 +11,11 @@
     "build:client": "cd client && npm run build",
     "build:server": "cd server && npm run build",
     "preview": "cd client && npm run preview",
-    "install:all": "npm install && cd client && npm install && cd ../server && npm install"
+    "install:all": "npm install && cd client && npm install && cd ../server && npm install",
+    "deploy": "./deploy.sh",
+    "deploy:dev": "./scripts/deploy-dev.sh",
+    "deploy:staging": "./scripts/deploy-advanced.sh staging",
+    "deploy:production": "./scripts/deploy-advanced.sh production"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
