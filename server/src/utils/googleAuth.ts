@@ -154,7 +154,7 @@ export const configureGoogleAuth = () => {
       
       // Return the AuthenticatedUser structure
       const authResult: AuthenticatedUser = { user, organization }
-      return done(null, authResult as any)
+      return done(null, authResult as unknown as Express.User)
     } catch (error) {
       console.error('Google OAuth error:', error)
       return done(error, false)
@@ -163,12 +163,12 @@ export const configureGoogleAuth = () => {
   
   // Since we're using session: false, we don't need serialization
   // But passport requires these to be defined
-  passport.serializeUser((user: any, done) => {
+  passport.serializeUser((user: unknown, done) => {
     done(null, user)
   })
   
-  passport.deserializeUser((user: any, done) => {
-    done(null, user)
+  passport.deserializeUser((user: unknown, done) => {
+    done(null, user as Express.User)
   })
 }
 
