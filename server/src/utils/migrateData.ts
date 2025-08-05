@@ -1,6 +1,13 @@
 import fs from 'fs/promises'
 import path from 'path'
 
+interface ErrnoException extends Error {
+  code?: string
+  errno?: number
+  path?: string
+  syscall?: string
+}
+
 const DATA_DIR = path.join(process.cwd(), 'data')
 const OLD_DOCUMENTS_FILE = path.join(DATA_DIR, 'documents.json')
 const OLD_VECTORS_FILE = path.join(DATA_DIR, 'vectors.json')
@@ -86,7 +93,7 @@ async function migrateDocuments(): Promise<void> {
     console.log(`📄 Migrated ${newDocuments.length} documents to ${LOCALHOST_DOMAIN} organization`)
     
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if ((error as ErrnoException).code === 'ENOENT') {
       console.log('📄 No existing documents.json file found, skipping document migration')
     } else {
       throw error
@@ -120,7 +127,7 @@ async function migrateVectorStore(): Promise<void> {
     console.log(`🔍 Migrated ${oldChunks.length} vector chunks to ${LOCALHOST_DOMAIN} organization`)
     
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if ((error as ErrnoException).code === 'ENOENT') {
       console.log('🔍 No existing vectors.json file found, skipping vector migration')
     } else {
       throw error
