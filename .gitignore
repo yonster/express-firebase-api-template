@@ -44,3 +44,9 @@ archive/
 *stealth*.md
 FABRION*
 fabrion*
+
+# log files from kubernetes
+logs.txt
+
+# Jetbrains
+.idea
