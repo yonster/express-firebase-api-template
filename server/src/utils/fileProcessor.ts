@@ -79,7 +79,7 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
             const page = await pdfDoc.getPage(pageNum)
             const textContent = await page.getTextContent()
             const pageText = textContent.items
-              .map((item: any) => item.str)
+              .map((item: { str: string }) => item.str)
               .join(' ')
             if (pageText.trim()) {
               textParts.push(pageText)
@@ -94,20 +94,21 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
         }
         break
         
-      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': {
         const docxResult = await mammoth.extractRawText({ buffer: fileBuffer })
         content = docxResult.value
         break
+      }
         
       case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
-      case 'application/vnd.ms-excel':
+      case 'application/vnd.ms-excel': {
         const workbook = XLSX.read(fileBuffer, { type: 'buffer' })
         const sheets = workbook.SheetNames
         const allData: string[] = []
         
         sheets.forEach(sheetName => {
           const worksheet = workbook.Sheets[sheetName]
-          const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 })
+          // Process sheet data
           allData.push(`Sheet: ${sheetName}`)
           allData.push(XLSX.utils.sheet_to_csv(worksheet))
         })

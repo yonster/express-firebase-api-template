@@ -132,7 +132,7 @@ router.get('/vector-info', authenticateToken, async (req: AuthenticatedRequest, 
         message: `Vector store contains ${chunks.length} chunks from ${uniqueDocuments.size} documents`,
         organizationDomain: req.organization.domain
       }
-    } catch (error) {
+    } catch {
       // File doesn't exist or can't be read - use default values
     }
     

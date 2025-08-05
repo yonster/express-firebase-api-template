@@ -45,7 +45,7 @@ export class VectorStore {
       const data = await fs.readFile(this.vectorsPath, 'utf-8')
       this.chunks = JSON.parse(data)
       console.log(`📚 Loaded ${this.chunks.length} vector chunks for ${this.organizationDomain}`)
-    } catch (error) {
+    } catch {
       console.log(`📚 No existing vectors found for ${this.organizationDomain}, starting fresh`)
       this.chunks = []
     }
