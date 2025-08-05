@@ -1,17 +1,12 @@
 import jwt from 'jsonwebtoken'
 import { Request, Response, NextFunction } from 'express'
-import { User } from '../models/User.js'
+import { User, Organization } from '../models/User.js'
 import { loadUsers, loadOrganizations } from '../utils/googleAuth.js'
 
 // Use the extended Express Request interface
 export interface AuthenticatedRequest extends Request {
   user?: User
-  organization?: {
-    domain: string
-    name: string
-    memberCount: number
-    planType?: 'free' | 'pro' | 'enterprise'
-  }
+  organization?: Organization
 }
 
 // JWT token payload interface

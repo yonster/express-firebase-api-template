@@ -1,6 +1,7 @@
 import express, { Response } from 'express'
 import passport from 'passport'
 import { generateToken, authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
+import { AuthenticatedUser } from '../models/User.js'
 
 const router = express.Router()
 
@@ -24,7 +25,7 @@ router.get('/google/callback',
   (req, res) => {
     try {
       // req.user is set by passport and contains our AuthenticatedUser structure
-      const authData = req.user as { user: { id: string; email: string; name: string; picture: string; domain: string }; organization: { domain: string; name: string; memberCount: number } }
+      const authData = req.user as unknown as AuthenticatedUser
       
       if (!authData || !authData.user) {
         return res.status(400).json({ error: 'Authentication failed' })

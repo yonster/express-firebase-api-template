@@ -79,7 +79,7 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
             const page = await pdfDoc.getPage(pageNum)
             const textContent = await page.getTextContent()
             const pageText = textContent.items
-              .map((item: { str: string }) => item.str)
+              .map((item: any) => item.str || '')
               .join(' ')
             if (pageText.trim()) {
               textParts.push(pageText)
@@ -115,6 +115,7 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
         
         content = allData.join('\n\n')
         break
+      }
         
       default:
         console.log(`Unsupported file type: ${mimeType}`)

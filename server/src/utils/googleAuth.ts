@@ -1,6 +1,6 @@
 import passport from 'passport'
-import { Strategy as GoogleStrategy } from 'passport-google-oauth20'
-import { User, Organization, extractDomain, generateOrgName } from '../models/User.js'
+import { Strategy as GoogleStrategy, Profile } from 'passport-google-oauth20'
+import { User, Organization, extractDomain, generateOrgName, AuthenticatedUser } from '../models/User.js'
 import fs from 'fs/promises'
 import path from 'path'
 import { v4 as uuidv4 } from 'uuid'
@@ -74,18 +74,13 @@ const findOrCreateOrganization = async (domain: string): Promise<Organization> =
   return organization
 }
 
-// Google OAuth profile interface
-interface GoogleProfile {
-  id: string
-  displayName: string
-  emails: { value: string }[]
-  photos: { value: string }[]
-}
-
 // Find or create user
-const findOrCreateUser = async (profile: GoogleProfile): Promise<User> => {
+const findOrCreateUser = async (profile: Profile): Promise<User> => {
   const users = await loadUsers()
-  const email = profile.emails[0].value
+  const email = profile.emails?.[0]?.value
+  if (!email) {
+    throw new Error('No email found in profile')
+  }
   const domain = extractDomain(email)
   
   let user = users.find(u => u.email === email)
@@ -96,7 +91,7 @@ const findOrCreateUser = async (profile: GoogleProfile): Promise<User> => {
       id: uuidv4(),
       email,
       name: profile.displayName,
-      picture: profile.photos[0]?.value || '',
+      picture: profile.photos?.[0]?.value || '',
       domain,
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString()
@@ -116,7 +111,7 @@ const findOrCreateUser = async (profile: GoogleProfile): Promise<User> => {
     // Update last login time
     user.lastLoginAt = new Date().toISOString()
     user.name = profile.displayName // Update name in case it changed
-    user.picture = profile.photos[0]?.value || user.picture // Update picture
+    user.picture = profile.photos?.[0]?.value || user.picture // Update picture
   }
   
   await saveUsers(users)
@@ -158,8 +153,8 @@ export const configureGoogleAuth = () => {
       const user = await findOrCreateUser(profile)
       
       // Return the AuthenticatedUser structure
-      const authResult = { user, organization }
-      return done(null, authResult)
+      const authResult: AuthenticatedUser = { user, organization }
+      return done(null, authResult as any)
     } catch (error) {
       console.error('Google OAuth error:', error)
       return done(error, false)
@@ -168,11 +163,11 @@ export const configureGoogleAuth = () => {
   
   // Since we're using session: false, we don't need serialization
   // But passport requires these to be defined
-  passport.serializeUser((user: unknown, done) => {
+  passport.serializeUser((user: any, done) => {
     done(null, user)
   })
   
-  passport.deserializeUser((user: unknown, done) => {
+  passport.deserializeUser((user: any, done) => {
     done(null, user)
   })
 }
