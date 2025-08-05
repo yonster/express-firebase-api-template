@@ -46,7 +46,7 @@ const StatItem = ({
   subtext,
   color = "text-blue-600" 
 }: {
-  icon: any
+  icon: React.ComponentType<{ className?: string }>
   label: string
   value: string | number
   subtext?: string

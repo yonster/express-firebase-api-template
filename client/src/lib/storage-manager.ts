@@ -15,12 +15,12 @@ export const StorageManager = {
     localStorage.removeItem(API_KEY_STORAGE_KEY)
   },
 
-  getDocuments: (): any[] => {
+  getDocuments: (): unknown[] => {
     const docs = localStorage.getItem('documents')
     return docs ? JSON.parse(docs) : []
   },
 
-  setDocuments: (documents: any[]): void => {
+  setDocuments: (documents: unknown[]): void => {
     localStorage.setItem('documents', JSON.stringify(documents))
   }
 }
