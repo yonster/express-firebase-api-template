@@ -16,6 +16,8 @@ A modern **multi-tenant** AI-powered document management and processing platform
 - **Multi-Format Support**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown
 - **Intelligent Text Extraction**: Advanced parsing with pdfjs-dist, mammoth, and xlsx libraries
 - **Organization-Aware RAG**: OpenAI GPT-4o with document context limited to your organization
+- **Persistent Chat History**: Automatic conversation preservation with AI-generated titles
+- **Smart Session Management**: Chat sessions automatically titled using GPT-4o-mini summaries
 - **Isolated Vector Search**: Semantic similarity search using OpenAI embeddings (text-embedding-3-small)
 - **Smart Chunking**: Sentence-based document segmentation for optimal context retrieval
 - **Per-Organization Processing**: Each organization gets its own vector store and document index
@@ -89,7 +91,8 @@ abFab/
 │   ├── src/
 │   │   ├── components/        # React components
 │   │   │   ├── DocumentManager.tsx    # Org-scoped document CRUD
-│   │   │   ├── ChatBot.tsx            # Org-aware AI chat with RAG
+│   │   │   ├── ChatBotWithHistory.tsx # Org-aware AI chat with persistent sessions
+│   │   │   ├── ChatSessionSidebar.tsx # Chat history management and navigation
 │   │   │   ├── FileUpload.tsx         # Drag-and-drop upload
 │   │   │   ├── VectorStatsBox.tsx     # Org-specific vector statistics
 │   │   │   ├── UserProfile.tsx        # User avatar & org dropdown
@@ -100,6 +103,7 @@ abFab/
 │   │   ├── lib/              # Core utilities
 │   │   │   ├── config.ts             # Production API configuration
 │   │   │   ├── openai.ts             # Server-side RAG API integration
+│   │   │   ├── chatApi.ts            # Chat session API utilities
 │   │   │   └── storage-manager.ts    # Browser storage abstraction
 │   │   └── pages/            # Application routes
 │   ├── Dockerfile            # Multi-stage Docker build with nginx proxy
@@ -119,6 +123,7 @@ abFab/
 │   │   │   ├── vectorStore.ts        # Development JSON vector storage
 │   │   │   ├── firestoreVectorStore.ts # Production Firestore vectors
 │   │   │   ├── firestoreDocuments.ts   # Production Firestore documents
+│   │   │   ├── firestoreChatSessions.ts # Production chat session management
 │   │   │   ├── firestoreAuth.ts        # Firebase Admin authentication
 │   │   │   ├── googleAuth.ts         # Google OAuth configuration
 │   │   │   └── migrateData.ts        # Data migration utilities
@@ -295,16 +300,22 @@ JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
    - 👁️ **View**: See extracted content and metadata
    - 📊 **Vector Statistics**: Monitor your organization's vector store performance
 
-### 🤖 **Organization-Aware AI Chat Interface**
-1. **Navigate to AI Chat tab** → Access your organization's AI assistant
-2. **Ask questions** about your organization's documents:
+### 🤖 **Organization-Aware AI Chat Interface with Persistent History**
+1. **Navigate to AI Chat tab** → Access your organization's AI assistant with conversation history
+2. **Smart Session Management**:
+   - 🆕 **Auto-session creation**: New conversations automatically create titled sessions
+   - 🏷️ **AI-generated titles**: GPT-4o-mini creates meaningful 3-6 word conversation titles  
+   - 📚 **Session sidebar**: Browse, edit, and delete your conversation history
+   - 🔄 **Session switching**: Continue previous conversations with full context
+3. **Ask questions** about your organization's documents:
    - 📊 **Document analysis**: "What are the key points in this report?"
    - 📝 **Content summarization**: "Summarize the main findings"
    - 🔍 **Data extraction**: "What are the financial figures mentioned?"
    - ❓ **Q&A**: "What does this document say about supply chain risks?"
    - 🏢 **Organization context**: AI knows it's helping your specific organization
-3. **Organization-scoped responses**: AI only searches your organization's documents
-4. **User Profile**: Click your avatar → See organization info and logout
+4. **Organization-scoped responses**: AI only searches your organization's documents
+5. **Persistent conversations**: All chat sessions automatically saved with message history
+6. **User Profile**: Click your avatar → See organization info and logout
 
 ### 🔌 Protected REST API Endpoints
 All endpoints require **JWT authentication** and automatically scope to user's organization:
@@ -334,8 +345,14 @@ GET    /api/documents/vector-info      # Organization's vector store basic info
 GET    /api/documents/vector-stats     # Organization's detailed vector statistics
 POST   /api/documents/search           # Vector similarity search within organization
 
-# Organization-Scoped AI Chat (Auth Required)
+# Organization-Scoped AI Chat & Sessions (Auth Required)
 POST   /api/chat                       # RAG-powered chat with documents
+GET    /api/chat/sessions              # List user's chat sessions
+GET    /api/chat/sessions/:id          # Get specific chat session
+POST   /api/chat/sessions              # Create new chat session
+PUT    /api/chat/sessions/:id/title    # Update session title
+DELETE /api/chat/sessions/:id          # Delete chat session
+GET    /api/chat/stats                 # Get chat session statistics
 ```
 
 ## 🛠️ Development Commands
@@ -515,6 +532,8 @@ cp server/.env.template server/.env
 - [x] **Organization-Scoped Data**: Perfect data isolation with domain-based organization separation
 - [x] **Multi-format Document Processing**: PDF, DOCX, XLSX, TXT, CSV, JSON, RTF, Markdown support
 - [x] **Organization-Aware RAG**: AI chat with semantic context limited to organization's documents
+- [x] **Persistent Chat History**: Auto-titled conversation sessions with AI-generated summaries
+- [x] **Chat Session Management**: CRUD operations for conversation history with user isolation
 - [x] **Isolated Vector Stores**: Per-organization vector embeddings with OpenAI text-embedding-3-small
 - [x] **JWT Session Management**: Secure HTTP-only cookies with server-side token verification
 - [x] **Protected REST APIs**: All endpoints secured with authentication middleware and org context
@@ -534,6 +553,7 @@ cp server/.env.template server/.env
 
 ### **Phase 3: Enterprise Scale & Performance** 🔄
 - [x] **Cloud Database Migration**: Firestore with per-organization collections and real-time updates
+- [x] **Chat Session Database Integration**: Firestore-based chat history with proper indexing
 - [ ] **Advanced File Processing**: Enhanced pipeline with batch processing and queue management
 - [ ] **Organization Admin Panel**: User management, billing, and organization settings
 - [ ] **Advanced Logging & Monitoring**: Organization-scoped audit trails and performance metrics
@@ -578,8 +598,10 @@ This project demonstrates **modern multi-tenant SaaS architecture** with enterpr
 |---------|---------------|---------|
 | **🔐 Authentication** | Google OAuth 2.0 + JWT | Industry-standard security |
 | **🏢 Organization Isolation** | Domain-based auto-creation | Zero setup, perfect isolation |
-| **📄 Document Management** | Per-org JSON storage | Complete data separation |
+| **📄 Document Management** | Per-org Firestore storage | Complete data separation |
 | **🤖 AI & RAG** | Organization-scoped vectors | Private AI conversations |
+| **💬 Chat History** | Auto-titled persistent sessions | Intelligent conversation management |
+| **🧠 Smart Titles** | GPT-4o-mini generated summaries | Meaningful conversation organization |
 | **👥 User Management** | Automatic user/org creation | Seamless onboarding |
 | **🔒 API Security** | JWT middleware + org verification | Enterprise-grade protection |
 | **📊 Analytics** | Organization-specific stats | Business intelligence ready |
