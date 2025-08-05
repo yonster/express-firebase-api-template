@@ -1,5 +1,4 @@
 import express from 'express'
-import fs from 'fs/promises'
 import path from 'path'
 import multer from 'multer'
 import { processFile, getSupportedTypes, isFileSupported } from '../utils/fileProcessor.js'
