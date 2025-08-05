@@ -9,8 +9,7 @@ import {
   addMessageToSession, 
   deleteChatSession,
   updateSessionTitle,
-  getChatSessionStats,
-  type ChatMessage
+  getChatSessionStats
 } from '../utils/firestoreChatSessions.js'
 
 const router = express.Router()
