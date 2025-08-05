@@ -116,7 +116,7 @@ export const processFile = async (filePath: string, originalName: string, mimeTy
         content = allData.join('\n\n')
         break
       }
-        
+      
       default:
         console.log(`Unsupported file type: ${mimeType}`)
         throw new Error(`Unsupported file type: ${mimeType}. Supported types: ${Object.keys(SUPPORTED_TYPES).join(', ')}`)
