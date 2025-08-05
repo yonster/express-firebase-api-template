@@ -101,6 +101,8 @@ abFab/
 │   │   │   ├── openai.ts             # Server-side RAG API integration
 │   │   │   └── storage-manager.ts    # Browser storage abstraction
 │   │   └── pages/            # Application routes
+│   ├── Dockerfile            # Multi-stage Docker build with nginx proxy
+│   └── nginx.conf            # Nginx configuration for API proxying
 ├── server/                    # Express.js + TypeScript + Multi-Tenancy
 │   ├── src/
 │   │   ├── routes/           # Protected REST API endpoints
@@ -117,6 +119,7 @@ abFab/
 │   │   │   ├── googleAuth.ts         # Google OAuth configuration
 │   │   │   └── migrateData.ts        # Data migration utilities
 │   │   └── index.ts          # Server entry point with auth
+│   ├── Dockerfile            # Node.js production container
 │   └── data/                 # Multi-tenant development storage
 │       ├── users.json                # Global user registry
 │       ├── organizations.json        # Organization metadata
@@ -129,6 +132,10 @@ abFab/
 │       │   ├── company1.com.json    # Company 1 vectors (isolated)
 │       │   └── company2.com.json    # Company 2 vectors (isolated)
 │       └── uploads/                 # Temporary file processing
+├── k8s/                      # Kubernetes deployment manifests
+│   ├── client-deployment.yaml        # React frontend with nginx
+│   └── server-deployment.yaml        # Express.js backend
+├── ENVIRONMENT_SETUP.md      # Docker & Kubernetes setup guide
 └── shared/                   # Common TypeScript types
 ```
 
@@ -140,7 +147,9 @@ abFab/
 - **Google Cloud Project** (for OAuth credentials)
 - **OpenAI API Key** (from [platform.openai.com](https://platform.openai.com/api-keys))
 
-### Installation & Setup
+### 🐳 Deployment Options
+
+#### **Option 1: Local Development (Recommended for development)**
 ```bash
 # Clone and install dependencies
 git clone <repository-url>
@@ -155,6 +164,32 @@ npm run dev
 # 📚 API Health: http://localhost:8080/api/health
 ```
 
+#### **Option 2: Docker + Kubernetes (Recommended for production)**
+```bash
+# Prerequisites: Docker Desktop + Minikube installed
+# See ENVIRONMENT_SETUP.md for detailed installation instructions
+
+# Start Minikube cluster
+minikube start --driver=docker
+
+# Point Docker to Minikube's daemon
+eval $(minikube docker-env)
+
+# Build Docker images
+docker build -t abfab-client ./client
+docker build -t abfab-server ./server
+
+# Deploy to Kubernetes
+kubectl apply -f k8s/
+
+# Set up port forwarding for stable access
+kubectl port-forward service/client-service 3000:80 &
+kubectl port-forward service/server-service 8080:3000 &
+
+# 🌐 Application: http://localhost:3000
+# 🔧 API Direct: http://localhost:8080
+```
+
 ### 🔑 Google OAuth & API Configuration
 The application requires **Google OAuth setup** for multi-tenant authentication:
 
@@ -165,7 +200,9 @@ The application requires **Google OAuth setup** for multi-tenant authentication:
 4. **Create OAuth 2.0 credentials**:
    - **Application type**: Web application
    - **Authorized JavaScript origins**: `http://localhost:3000`
-   - **Authorized redirect URIs**: `http://localhost:8080/api/auth/google/callback`
+   - **Authorized redirect URIs**: 
+     - `http://localhost:8080/api/auth/google/callback` (for local development)
+     - `http://localhost:3000/api/auth/google/callback` (for Docker/Kubernetes)
 
 #### **Step 2: Environment Configuration**
 Copy the template and fill in your credentials:
@@ -266,6 +303,7 @@ POST   /api/chat                       # RAG-powered chat with documents
 
 ## 🛠️ Development Commands
 
+### **Local Development**
 ```bash
 # 🚀 Development
 npm run dev              # Start both frontend and backend with hot reload
@@ -281,6 +319,28 @@ npm run preview         # Preview production build locally
 npm test               # Run test suite
 npm run test:unit      # Unit tests only
 npm run lint           # Code linting and formatting
+```
+
+### **Docker & Kubernetes**
+```bash
+# 🐳 Container Management
+docker build -t abfab-client ./client    # Build React frontend image
+docker build -t abfab-server ./server    # Build Express backend image
+
+# ☸️ Kubernetes Operations
+kubectl apply -f k8s/                    # Deploy all services
+kubectl get pods                         # Check pod status
+kubectl logs <pod-name>                  # View container logs
+kubectl rollout restart deployment/<name> # Restart deployment
+
+# 🔄 Port Forwarding (for stable local access)
+kubectl port-forward service/client-service 3000:80 &
+kubectl port-forward service/server-service 8080:3000 &
+
+# 🛑 Cluster Management
+minikube start --driver=docker           # Start cluster
+minikube stop                            # Stop cluster
+minikube delete                          # Delete cluster
 ```
 
 ## 🔧 Technology Stack
@@ -356,21 +416,28 @@ npm run lint           # Code linting and formatting
 - [x] **Real-time Multi-Tenant UI**: User profiles, organization dashboards, and statistics monitoring
 - [x] **Data Migration System**: Automatic migration from single-tenant to multi-tenant structure
 
-### **Phase 2: Enterprise Scale & Performance** 🔄
+### **Phase 2: Production Infrastructure & DevOps** ✅
+- [x] **Docker Containerization**: Multi-stage builds with optimized nginx and Node.js containers
+- [x] **Kubernetes Deployment**: Production-ready K8s manifests with service networking
+- [x] **Container Orchestration**: Minikube development setup with Docker driver support
+- [x] **Nginx Proxy Configuration**: API routing and OAuth callback handling in containers
+- [x] **CI/CD Foundation**: GitHub Actions workflow for automated linting and testing
+
+### **Phase 3: Enterprise Scale & Performance** 🔄
 - [ ] **Database Migration**: PostgreSQL with per-organization schemas + Redis caching
 - [ ] **Advanced File Processing**: Enhanced pipeline with batch processing and queue management
 - [ ] **Organization Admin Panel**: User management, billing, and organization settings
 - [ ] **Advanced Logging & Monitoring**: Organization-scoped audit trails and performance metrics
 - [ ] **Performance Optimization**: Vector search caching and optimized embedding storage
 
-### **Phase 3: Advanced Enterprise Features** 📋
+### **Phase 4: Advanced Enterprise Features** 📋
 - [ ] **Role-Based Access Control**: Admin, member, and read-only roles within organizations
 - [ ] **Organization Billing & Plans**: Subscription management with usage-based pricing
 - [ ] **Advanced Analytics**: Organization-specific usage reports and vector search analytics
 - [ ] **Compliance Automation**: SOC2 Type II, GDPR, and industry-specific compliance features
 - [ ] **API Rate Limiting**: Per-organization rate limits and usage quotas
 
-### **Phase 4: Platform & Ecosystem** 🚀
+### **Phase 5: Platform & Ecosystem** 🚀
 - [ ] **Microservices Architecture**: Service mesh with per-organization service isolation
 - [ ] **Advanced AI Features**: Custom model selection, fine-tuning, and organization-specific prompts
 - [ ] **Real-time Collaboration**: Multi-user document editing with organization-scoped presence
