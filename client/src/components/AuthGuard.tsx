@@ -1,4 +1,5 @@
 import React from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import GoogleAuthButton from './GoogleAuthButton'
 import { Shield, Users, Zap } from 'lucide-react'
@@ -9,8 +10,20 @@ interface AuthGuardProps {
 
 const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
   const { isAuthenticated, isLoading, organization } = useAuth()
+  
+  // Check if there are existing documents to avoid showing the banner unnecessarily
+  const { data: documents = [], isLoading: documentsLoading } = useQuery({
+    queryKey: ['documents'],
+    queryFn: async () => {
+      const response = await fetch('/api/documents')
+      if (!response.ok) throw new Error('Failed to fetch documents')
+      return response.json()
+    },
+    enabled: isAuthenticated, // Only fetch when authenticated
+    retry: 2
+  })
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && documentsLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
@@ -77,8 +90,8 @@ const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
     )
   }
 
-  // Show a welcome message for first-time organization users
-  if (organization?.memberCount === 1) {
+  // Show a welcome message for first-time organization users (no existing documents)
+  if (organization?.memberCount === 1 && documents.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50">
         <div className="bg-blue-50 border-b border-blue-200 p-4">
