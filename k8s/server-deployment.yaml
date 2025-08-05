@@ -22,7 +22,7 @@ spec:
             - name: PORT
               value: "3000"
             - name: GOOGLE_CALLBACK_URL
-              value: "http://localhost:3000/api/auth/google/callback"
+              value: "http://localhost:8080/api/auth/google/callback"
 ---
 apiVersion: v1
 kind: Service
