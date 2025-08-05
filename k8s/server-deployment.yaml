@@ -18,6 +18,11 @@ spec:
           image: abfab-server
           ports:
             - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: GOOGLE_CALLBACK_URL
+              value: "http://localhost:3000/api/auth/google/callback"
 ---
 apiVersion: v1
 kind: Service
