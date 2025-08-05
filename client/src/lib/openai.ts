@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { API_ENDPOINTS } from './config'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -21,11 +22,12 @@ export const useChatCompletion = () => {
 
     try {
       // Use our new RAG chat endpoint instead of direct OpenAI calls
-      const response = await fetch('/api/chat', {
+      const response = await fetch(API_ENDPOINTS.chat, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
+        credentials: 'include',
         body: JSON.stringify({
           message: userMessage,
           useContext: true, // Enable RAG context retrieval

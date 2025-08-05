@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { API_ENDPOINTS } from '../lib/config'
 
 interface User {
   id: string
@@ -46,7 +47,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const checkAuthStatus = async () => {
     try {
-      const response = await fetch('/api/auth/me', {
+      const response = await fetch(API_ENDPOINTS.auth.me, {
         credentials: 'include' // Include cookies
       })
       
@@ -69,12 +70,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = () => {
     // Redirect to Google OAuth
-    window.location.href = '/api/auth/google'
+    window.location.href = API_ENDPOINTS.auth.login
   }
 
   const logout = async () => {
     try {
-      await fetch('/api/auth/logout', {
+      await fetch(API_ENDPOINTS.auth.logout, {
         method: 'POST',
         credentials: 'include'
       })

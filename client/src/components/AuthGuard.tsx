@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import GoogleAuthButton from './GoogleAuthButton'
 import { Shield, Users, Zap } from 'lucide-react'
+import { API_ENDPOINTS } from '../lib/config'
 
 interface AuthGuardProps {
   children: React.ReactNode
@@ -15,7 +16,9 @@ const AuthGuard: React.FC<AuthGuardProps> = ({ children }) => {
   const { data: documents = [], isLoading: documentsLoading } = useQuery({
     queryKey: ['documents'],
     queryFn: async () => {
-      const response = await fetch('/api/documents')
+      const response = await fetch(API_ENDPOINTS.documents, {
+        credentials: 'include'
+      })
       if (!response.ok) throw new Error('Failed to fetch documents')
       return response.json()
     },

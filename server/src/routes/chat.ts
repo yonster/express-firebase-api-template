@@ -1,6 +1,6 @@
 import express from 'express'
 import OpenAI from 'openai'
-import { getVectorStore, VectorSearchResult } from '../utils/vectorStore.js'
+import { getFirestoreVectorStore, VectorSearchResult } from '../utils/firestoreVectorStore.js'
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
@@ -35,7 +35,7 @@ When you have access to document context from the organization, maintain consist
     // If context is enabled, perform vector search within organization's documents
     if (useContext) {
       try {
-        const vectorStore = getVectorStore(req.organization.domain, openaiApiKey)
+        const vectorStore = getFirestoreVectorStore(req.organization.domain, openaiApiKey)
         console.log(`🤖 Performing vector search for ${req.organization.domain}: "${message}"`)
         searchResults = await vectorStore.searchSimilar(message, 3, 0.25)
         console.log(`Vector search found ${searchResults.length} results for ${req.organization.domain}`)

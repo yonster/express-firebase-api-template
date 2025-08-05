@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Database, FileText, Zap, Activity, RefreshCw } from 'lucide-react'
+import { API_ENDPOINTS } from '../lib/config'
 
 interface VectorInfo {
   vectorFileExists: boolean
@@ -15,17 +16,19 @@ interface VectorStats {
   avgChunksPerDocument: number
 }
 
-const API_BASE = '/api'
-
 const vectorApi = {
   getInfo: async (): Promise<VectorInfo> => {
-    const response = await fetch(`${API_BASE}/documents/vector-info`)
+    const response = await fetch(`${API_ENDPOINTS.documents}/vector-info`, {
+      credentials: 'include'
+    })
     if (!response.ok) throw new Error('Failed to fetch vector info')
     return response.json()
   },
 
   getStats: async (): Promise<VectorStats> => {
-    const response = await fetch(`${API_BASE}/documents/vector-stats`)
+    const response = await fetch(`${API_ENDPOINTS.documents}/vector-stats`, {
+      credentials: 'include'
+    })
     if (!response.ok) throw new Error('Failed to fetch vector stats')
     return response.json()
   }

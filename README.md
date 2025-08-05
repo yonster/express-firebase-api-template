@@ -98,6 +98,7 @@ abFab/
 │   │   ├── contexts/         # React contexts
 │   │   │   └── AuthContext.tsx        # Authentication state management
 │   │   ├── lib/              # Core utilities
+│   │   │   ├── config.ts             # Production API configuration
 │   │   │   ├── openai.ts             # Server-side RAG API integration
 │   │   │   └── storage-manager.ts    # Browser storage abstraction
 │   │   └── pages/            # Application routes
@@ -115,23 +116,23 @@ abFab/
 │   │   │   └── User.ts               # User & Organization interfaces
 │   │   ├── utils/            # Business logic
 │   │   │   ├── fileProcessor.ts      # Multi-format file processing
-│   │   │   ├── vectorStore.ts        # Org-scoped vector embeddings
+│   │   │   ├── vectorStore.ts        # Development JSON vector storage
+│   │   │   ├── firestoreVectorStore.ts # Production Firestore vectors
+│   │   │   ├── firestoreDocuments.ts   # Production Firestore documents
+│   │   │   ├── firestoreAuth.ts        # Firebase Admin authentication
 │   │   │   ├── googleAuth.ts         # Google OAuth configuration
 │   │   │   └── migrateData.ts        # Data migration utilities
 │   │   └── index.ts          # Server entry point with auth
 │   ├── Dockerfile            # Node.js production container
 │   └── data/                 # Multi-tenant development storage
-│       ├── users.json                # Global user registry
-│       ├── organizations.json        # Organization metadata
-│       ├── documents/               # Organization-scoped documents
-│       │   ├── localhost.json       # Default organization
-│       │   ├── company1.com.json    # Company 1 documents
-│       │   └── company2.com.json    # Company 2 documents (isolated)
-│       ├── vectors/                 # Organization-scoped vector stores
-│       │   ├── localhost.json       # Default vector store
-│       │   ├── company1.com.json    # Company 1 vectors (isolated)
-│       │   └── company2.com.json    # Company 2 vectors (isolated)
+│       ├── users.json                # Global user registry (dev only)
+│       ├── organizations.json        # Organization metadata (dev only)
+│       ├── documents/               # Organization-scoped documents (dev only)
+│       ├── vectors/                 # Organization-scoped vector stores (dev only)
 │       └── uploads/                 # Temporary file processing
+├── firebase.json              # Firebase project configuration
+├── firestore.rules            # Firestore security rules
+├── firestore.indexes.json    # Firestore database indexes
 ├── k8s/                      # Kubernetes deployment manifests
 │   ├── client-deployment.yaml        # React frontend with nginx
 │   └── server-deployment.yaml        # Express.js backend
@@ -147,9 +148,38 @@ abFab/
 - **Google Cloud Project** (for OAuth credentials)
 - **OpenAI API Key** (from [platform.openai.com](https://platform.openai.com/api-keys))
 
-### 🐳 Deployment Options
+### 🚀 Deployment Options
 
-#### **Option 1: Local Development (Recommended for development)**
+#### **Option 1: Production Deployment (Firebase + Google Cloud)**
+```bash
+# Prerequisites: Firebase CLI + Google Cloud SDK installed
+# Production deployment uses Firebase Hosting + Cloud Run + Firestore
+
+# 1. Set up Firebase project
+firebase login
+firebase init
+
+# 2. Configure production environment variables in Google Cloud Run:
+# - OPENAI_API_KEY: Your OpenAI API key  
+# - GOOGLE_CLIENT_ID: OAuth client ID from Google Cloud Console
+# - GOOGLE_CLIENT_SECRET: OAuth client secret
+# - GOOGLE_CALLBACK_URL: https://your-backend-url/api/auth/google/callback
+# - FRONTEND_URL: https://your-frontend-url
+# - NODE_ENV: production
+
+# 3. Build and deploy
+npm run build
+firebase deploy --only hosting        # Deploy frontend to Firebase Hosting
+gcloud run deploy abfab-server \     # Deploy backend to Cloud Run
+  --source server \
+  --region us-central1
+
+# 🌐 Production URLs:
+# Frontend: https://your-project.web.app
+# Backend API: https://your-backend-url.run.app
+```
+
+#### **Option 2: Local Development (Recommended for development)**
 ```bash
 # Clone and install dependencies
 git clone <repository-url>
@@ -450,13 +480,15 @@ cp server/.env.template server/.env
 - **mammoth** - Microsoft Word (.docx) document processing  
 - **xlsx** - Excel spreadsheet parsing and data extraction
 
-### **Multi-Tenant Storage & Data**
-- **Organization-Scoped JSON Storage** - Each organization gets isolated data files
-- **Per-Organization Vector Stores** - Completely isolated vector embeddings per domain
-- **User & Organization Registry** - Global user management with domain-based org creation
-- **Server-side Environment** - Secure API key and configuration management
-- **Data Migration Support** - Automatic migration from single-tenant to multi-tenant structure
-- **Future-ready** - Clean abstractions for cloud database migration with maintained isolation
+### **Production-Ready Storage & Data**
+- **Firebase Firestore** - Cloud-native NoSQL database with real-time updates
+- **Organization-Scoped Collections** - Complete data isolation with subcollections per organization
+- **Cloud-Native Vector Storage** - Scalable vector embeddings storage in Firestore
+- **Google Cloud Run** - Serverless backend deployment with automatic scaling
+- **Firebase Hosting** - Global CDN for frontend with secure HTTPS
+- **Production OAuth** - Google Cloud Console integration with domain verification
+- **Server-side Environment** - Secure API key and configuration management in Cloud Run
+- **Multi-Environment Support** - Separate development (JSON) and production (Firestore) storage
 
 ## 🎯 Strategic Advantages
 
@@ -494,14 +526,19 @@ cp server/.env.template server/.env
 - [x] **Kubernetes Deployment**: Production-ready K8s manifests with service networking
 - [x] **Container Orchestration**: Minikube development setup with Docker driver support
 - [x] **Nginx Proxy Configuration**: API routing and OAuth callback handling in containers
+- [x] **Firebase Integration**: Firebase Hosting + Cloud Run + Firestore production deployment
+- [x] **Cloud-Native Storage**: Firestore for documents and vector embeddings with organization isolation
+- [x] **Production OAuth**: Google Cloud Console integration with cross-domain authentication
+- [x] **Environment Management**: Secure API key management in Cloud Run environment variables
 - [x] **CI/CD Foundation**: GitHub Actions workflow for automated linting and testing
 
 ### **Phase 3: Enterprise Scale & Performance** 🔄
-- [ ] **Database Migration**: PostgreSQL with per-organization schemas + Redis caching
+- [x] **Cloud Database Migration**: Firestore with per-organization collections and real-time updates
 - [ ] **Advanced File Processing**: Enhanced pipeline with batch processing and queue management
 - [ ] **Organization Admin Panel**: User management, billing, and organization settings
 - [ ] **Advanced Logging & Monitoring**: Organization-scoped audit trails and performance metrics
 - [ ] **Performance Optimization**: Vector search caching and optimized embedding storage
+- [ ] **High Availability**: Multi-region deployment with automated failover
 
 ### **Phase 4: Advanced Enterprise Features** 📋
 - [ ] **Role-Based Access Control**: Admin, member, and read-only roles within organizations

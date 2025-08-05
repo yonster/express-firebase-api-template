@@ -4,7 +4,8 @@ import fs from 'fs/promises'
 import path from 'path'
 import multer from 'multer'
 import { processFile, getSupportedTypes, isFileSupported } from '../utils/fileProcessor.js'
-import { getVectorStore } from '../utils/vectorStore.js'
+import { getFirestoreVectorStore } from '../utils/firestoreVectorStore.js'
+import { getDocuments, getDocument, createDocument, updateDocument, deleteDocument } from '../utils/firestoreDocuments.js'
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
 
 const router = express.Router()
@@ -21,14 +22,8 @@ interface Document {
   fileSize?: number
 }
 
-// Organization-scoped file storage
-const DATA_DIR = path.join(process.cwd(), 'data')
-const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
-
-// Get organization-specific documents file path
-const getDocumentsFile = (organizationDomain: string): string => {
-  return path.join(DATA_DIR, 'documents', `${organizationDomain}.json`)
-}
+// File upload storage  
+const UPLOADS_DIR = path.join(process.cwd(), 'data', 'uploads')
 
 // Configure multer for file uploads
 const upload = multer({
@@ -45,14 +40,8 @@ const upload = multer({
   }
 })
 
-// Ensure data directories exist
-const ensureDataDir = async () => {
-  try {
-    await fs.access(DATA_DIR)
-  } catch {
-    await fs.mkdir(DATA_DIR, { recursive: true })
-  }
-  
+// Ensure upload directory exists
+const ensureUploadDir = async () => {
   try {
     await fs.access(UPLOADS_DIR)
   } catch {
@@ -60,32 +49,6 @@ const ensureDataDir = async () => {
   }
 }
 
-// Load documents for a specific organization
-const loadDocuments = async (organizationDomain: string): Promise<Document[]> => {
-  try {
-    await ensureDataDir()
-    const documentsFile = getDocumentsFile(organizationDomain)
-    
-    // Ensure documents directory exists
-    await fs.mkdir(path.dirname(documentsFile), { recursive: true })
-    
-    const data = await fs.readFile(documentsFile, 'utf-8')
-    return JSON.parse(data)
-  } catch {
-    return []
-  }
-}
-
-// Save documents for a specific organization
-const saveDocuments = async (organizationDomain: string, documents: Document[]): Promise<void> => {
-  await ensureDataDir()
-  const documentsFile = getDocumentsFile(organizationDomain)
-  
-  // Ensure documents directory exists
-  await fs.mkdir(path.dirname(documentsFile), { recursive: true })
-  
-  await fs.writeFile(documentsFile, JSON.stringify(documents, null, 2))
-}
 
 // GET /api/documents/supported-types - Get supported file types
 router.get('/supported-types', (req, res) => {
@@ -102,38 +65,26 @@ router.get('/vector-info', authenticateToken, async (req: AuthenticatedRequest, 
       return res.status(401).json({ error: 'Organization context required' })
     }
 
-    const vectorsPath = path.join(process.cwd(), 'data', 'vectors', `${req.organization.domain}.json`)
-    let vectorInfo: {
-      vectorFileExists: boolean
-      fileSize: number
-      documentsProcessed: number
-      totalChunks?: number
-      message: string
-      organizationDomain: string
-    } = {
-      vectorFileExists: false,
-      fileSize: 0,
-      documentsProcessed: 0,
-      message: 'Vector store not initialized for your organization',
-      organizationDomain: req.organization.domain
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      return res.status(500).json({ 
+        error: 'OpenAI API key not configured',
+        message: 'Please set OPENAI_API_KEY environment variable'
+      })
     }
     
-    try {
-      const stats = await fs.stat(vectorsPath)
-      const data = await fs.readFile(vectorsPath, 'utf-8')
-      const chunks = JSON.parse(data)
-      const uniqueDocuments = new Set(chunks.map((chunk: { documentId: string }) => chunk.documentId))
-      
-      vectorInfo = {
-        vectorFileExists: true,
-        fileSize: stats.size,
-        documentsProcessed: uniqueDocuments.size,
-        totalChunks: chunks.length,
-        message: `Vector store contains ${chunks.length} chunks from ${uniqueDocuments.size} documents`,
-        organizationDomain: req.organization.domain
-      }
-    } catch {
-      // File doesn't exist or can't be read - use default values
+    const vectorStore = getFirestoreVectorStore(req.organization.domain, apiKey)
+    const stats = await vectorStore.getStats()
+    
+    const vectorInfo = {
+      vectorFileExists: stats.totalChunks > 0,
+      fileSize: stats.totalChunks * 1536 * 4, // Approximate size calculation
+      documentsProcessed: stats.documentsIndexed,
+      totalChunks: stats.totalChunks,
+      message: stats.totalChunks > 0 
+        ? `Vector store contains ${stats.totalChunks} chunks from ${stats.documentsIndexed} documents`
+        : 'Vector store not initialized for your organization',
+      organizationDomain: req.organization.domain
     }
     
     res.json(vectorInfo)
@@ -158,7 +109,7 @@ router.get('/vector-stats', authenticateToken, async (req: AuthenticatedRequest,
       })
     }
     
-    const vectorStore = getVectorStore(req.organization.domain, apiKey)
+    const vectorStore = getFirestoreVectorStore(req.organization.domain, apiKey)
     const stats = await vectorStore.getStats()
     res.json({
       ...stats,
@@ -179,7 +130,7 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(401).json({ error: 'Organization context required' })
     }
 
-    const documents = await loadDocuments(req.organization.domain)
+    const documents = await getDocuments(req.organization.domain)
     res.json(documents)
   } catch (error) {
     console.error('Error loading documents:', error)
@@ -194,16 +145,10 @@ router.get('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
       return res.status(401).json({ error: 'Organization context required' })
     }
 
-    const documents = await loadDocuments(req.organization.domain)
-    const document = documents.find(doc => doc.id === req.params.id)
+    const document = await getDocument(req.organization.domain, req.params.id)
     
     if (!document) {
       return res.status(404).json({ error: 'Document not found' })
-    }
-    
-    // Verify document belongs to user's organization
-    if (document.organizationDomain !== req.organization.domain) {
-      return res.status(403).json({ error: 'Access denied to document from different organization' })
     }
     
     res.json(document)
@@ -226,22 +171,14 @@ router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
       return res.status(400).json({ error: 'Title and content are required' })
     }
     
-    const documents = await loadDocuments(req.organization.domain)
-    const newDocument: Document = {
-      id: uuidv4(),
-      organizationDomain: req.organization.domain,  // Bind to organization
+    const newDocument = await createDocument(req.organization.domain, {
       title: title.trim(),
-      content: content.trim(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }
-    
-    documents.push(newDocument)
-    await saveDocuments(req.organization.domain, documents)
+      content: content.trim()
+    })
     
     // Add to organization's vector store
     try {
-      const vectorStore = getVectorStore(req.organization.domain)
+      const vectorStore = getFirestoreVectorStore(req.organization.domain)
       await vectorStore.addDocument(newDocument)
       console.log(`📄 Added document ${newDocument.title} to vector store for ${req.organization.domain}`)
     } catch (vectorError) {
@@ -278,25 +215,17 @@ router.post('/upload', authenticateToken, upload.single('file'), async (req: Aut
     // Process the uploaded file
     const processedFile = await processFile(file.path, file.originalname, file.mimetype)
     
-    const documents = await loadDocuments(req.organization.domain)
-    const newDocument: Document = {
-      id: uuidv4(),
-      organizationDomain: req.organization.domain,  // Bind to organization
+    const newDocument = await createDocument(req.organization.domain, {
       title: processedFile.title,
       content: processedFile.content,
       fileName: processedFile.fileName,
       fileType: processedFile.fileType,
-      fileSize: processedFile.fileSize,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }
-    
-    documents.push(newDocument)
-    await saveDocuments(req.organization.domain, documents)
+      fileSize: processedFile.fileSize
+    })
     
     // Add to organization's vector store
     try {
-      const vectorStore = getVectorStore(req.organization.domain)
+      const vectorStore = getFirestoreVectorStore(req.organization.domain)
       await vectorStore.addDocument(newDocument)
       console.log(`📄 Added uploaded document ${newDocument.title} to vector store for ${req.organization.domain}`)
     } catch (vectorError) {
@@ -328,43 +257,34 @@ router.put('/:id', authenticateToken, async (req: AuthenticatedRequest, res) => 
     }
 
     const { title, content } = req.body
-    const documents = await loadDocuments(req.organization.domain)
-    const docIndex = documents.findIndex(doc => doc.id === req.params.id)
     
-    if (docIndex === -1) {
+    const updates: any = {}
+    if (title !== undefined) {
+      updates.title = title.trim()
+    }
+    if (content !== undefined) {
+      updates.content = content.trim()
+    }
+    
+    const updatedDocument = await updateDocument(req.organization.domain, req.params.id, updates)
+    
+    if (!updatedDocument) {
       return res.status(404).json({ error: 'Document not found' })
     }
-    
-    // Verify document belongs to user's organization
-    if (documents[docIndex].organizationDomain !== req.organization.domain) {
-      return res.status(403).json({ error: 'Access denied to document from different organization' })
-    }
-    
-    if (title !== undefined) {
-      documents[docIndex].title = title.trim()
-    }
-    
-    if (content !== undefined) {
-      documents[docIndex].content = content.trim()
-    }
-    
-    documents[docIndex].updatedAt = new Date().toISOString()
-    
-    await saveDocuments(req.organization.domain, documents)
     
     // Update in organization's vector store if content changed
     if (content !== undefined) {
       try {
-        const vectorStore = getVectorStore(req.organization.domain)
-        await vectorStore.addDocument(documents[docIndex]) // This will replace existing chunks
-        console.log(`📝 Updated document ${documents[docIndex].title} in vector store for ${req.organization.domain}`)
+        const vectorStore = getFirestoreVectorStore(req.organization.domain)
+        await vectorStore.addDocument(updatedDocument) // This will replace existing chunks
+        console.log(`📝 Updated document ${updatedDocument.title} in vector store for ${req.organization.domain}`)
       } catch (vectorError) {
         console.error('Error updating document in vector store:', vectorError)
         // Continue without vector store - don't fail the document update
       }
     }
     
-    res.json(documents[docIndex])
+    res.json(updatedDocument)
   } catch (error) {
     console.error('Error updating document:', error)
     res.status(500).json({ error: 'Failed to update document' })
@@ -378,29 +298,23 @@ router.delete('/:id', authenticateToken, async (req: AuthenticatedRequest, res) 
       return res.status(401).json({ error: 'Organization context required' })
     }
 
-    const documents = await loadDocuments(req.organization.domain)
-    const docIndex = documents.findIndex(doc => doc.id === req.params.id)
+    const document = await getDocument(req.organization.domain, req.params.id)
     
-    if (docIndex === -1) {
+    if (!document) {
       return res.status(404).json({ error: 'Document not found' })
     }
     
-    // Verify document belongs to user's organization
-    if (documents[docIndex].organizationDomain !== req.organization.domain) {
-      return res.status(403).json({ error: 'Access denied to document from different organization' })
+    const success = await deleteDocument(req.organization.domain, req.params.id)
+    
+    if (!success) {
+      return res.status(500).json({ error: 'Failed to delete document' })
     }
-    
-    const documentId = documents[docIndex].id
-    const documentTitle = documents[docIndex].title
-    
-    documents.splice(docIndex, 1)
-    await saveDocuments(req.organization.domain, documents)
     
     // Remove from organization's vector store
     try {
-      const vectorStore = getVectorStore(req.organization.domain)
-      await vectorStore.removeDocument(documentId)
-      console.log(`🗑️ Removed document ${documentTitle} from vector store for ${req.organization.domain}`)
+      const vectorStore = getFirestoreVectorStore(req.organization.domain)
+      await vectorStore.removeDocument(req.params.id)
+      console.log(`🗑️ Removed document ${document.title} from vector store for ${req.organization.domain}`)
     } catch (vectorError) {
       console.error('Error removing document from vector store:', vectorError)
       // Continue without vector store - don't fail the document deletion
@@ -434,7 +348,7 @@ router.post('/search', authenticateToken, async (req: AuthenticatedRequest, res)
       })
     }
     
-    const vectorStore = getVectorStore(req.organization.domain, apiKey)
+    const vectorStore = getFirestoreVectorStore(req.organization.domain, apiKey)
     const results = await vectorStore.searchSimilar(query, limit, minSimilarity)
     
     console.log(`🔍 Vector search in ${req.organization.domain}: "${query}" found ${results.length} results`)

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { FileText, Edit, Trash2, Plus } from 'lucide-react'
 import { DocumentForm } from './DocumentForm'
 import { VectorStatsBox } from './VectorStatsBox'
+import { API_ENDPOINTS } from '../lib/config'
 
 interface Document {
   id: string
@@ -15,17 +16,19 @@ interface Document {
   fileSize?: number
 }
 
-const API_BASE = '/api'
-
 const documentApi = {
   getAll: async (): Promise<Document[]> => {
-    const response = await fetch(`${API_BASE}/documents`)
+    const response = await fetch(API_ENDPOINTS.documents, {
+      credentials: 'include'
+    })
     if (!response.ok) throw new Error('Failed to fetch documents')
     return response.json()
   },
 
   getSupportedTypes: async (): Promise<{ supportedTypes: string[], maxFileSize: string }> => {
-    const response = await fetch(`${API_BASE}/documents/supported-types`)
+    const response = await fetch(`${API_ENDPOINTS.documents}/supported-types`, {
+      credentials: 'include'
+    })
     if (!response.ok) throw new Error('Failed to fetch supported types')
     return response.json()
   },
@@ -34,9 +37,10 @@ const documentApi = {
     const formData = new FormData()
     formData.append('file', file)
     
-    const response = await fetch(`${API_BASE}/documents/upload`, {
+    const response = await fetch(`${API_ENDPOINTS.documents}/upload`, {
       method: 'POST',
-      body: formData
+      body: formData,
+      credentials: 'include'
     })
     
     if (!response.ok) {
@@ -48,28 +52,31 @@ const documentApi = {
   },
 
   create: async (document: Omit<Document, 'id' | 'createdAt' | 'updatedAt'>): Promise<Document> => {
-    const response = await fetch(`${API_BASE}/documents`, {
+    const response = await fetch(API_ENDPOINTS.documents, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(document)
+      body: JSON.stringify(document),
+      credentials: 'include'
     })
     if (!response.ok) throw new Error('Failed to create document')
     return response.json()
   },
 
   update: async (id: string, document: Partial<Document>): Promise<Document> => {
-    const response = await fetch(`${API_BASE}/documents/${id}`, {
+    const response = await fetch(`${API_ENDPOINTS.documents}/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(document)
+      body: JSON.stringify(document),
+      credentials: 'include'
     })
     if (!response.ok) throw new Error('Failed to update document')
     return response.json()
   },
 
   delete: async (id: string): Promise<void> => {
-    const response = await fetch(`${API_BASE}/documents/${id}`, {
-      method: 'DELETE'
+    const response = await fetch(`${API_ENDPOINTS.documents}/${id}`, {
+      method: 'DELETE',
+      credentials: 'include'
     })
     if (!response.ok) throw new Error('Failed to delete document')
   }
