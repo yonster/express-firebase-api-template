@@ -182,13 +182,19 @@ docker build -t abfab-server ./server
 # Deploy to Kubernetes
 kubectl apply -f k8s/
 
-# Set up port forwarding for stable access
-kubectl port-forward service/client-service 3000:80 &
-kubectl port-forward service/server-service 8080:3000 &
+# Wait for deployments to be ready
+kubectl rollout status deployment/client-deployment
+kubectl rollout status deployment/server-deployment
 
-# 🌐 Application: http://localhost:3000
-# 🔧 API Direct: http://localhost:8080
+# Set up port forwarding for stable access
+kubectl port-forward service/client-service 8080:80
+
+# 🌐 Application: http://localhost:8080
+# 🔧 API (proxied through nginx): http://localhost:8080/api/
+# 📚 API Health: http://localhost:8080/api/health
 ```
+
+> **⚠️ Important**: Use port 8080 for both the application and OAuth to match Google Cloud Console configuration.
 
 ### 🔑 Google OAuth & API Configuration
 The application requires **Google OAuth setup** for multi-tenant authentication:
@@ -199,10 +205,11 @@ The application requires **Google OAuth setup** for multi-tenant authentication:
 3. **Enable Google+ API** in the APIs & Services section
 4. **Create OAuth 2.0 credentials**:
    - **Application type**: Web application
-   - **Authorized JavaScript origins**: `http://localhost:3000`
+   - **Authorized JavaScript origins**: 
+     - `http://localhost:3000` (for local development)
+     - `http://localhost:8080` (for Docker/Kubernetes)
    - **Authorized redirect URIs**: 
-     - `http://localhost:8080/api/auth/google/callback` (for local development)
-     - `http://localhost:3000/api/auth/google/callback` (for Docker/Kubernetes)
+     - `http://localhost:8080/api/auth/google/callback` (for both local development and Docker/Kubernetes)
 
 #### **Step 2: Environment Configuration**
 Copy the template and fill in your credentials:
@@ -334,14 +341,80 @@ kubectl logs <pod-name>                  # View container logs
 kubectl rollout restart deployment/<name> # Restart deployment
 
 # 🔄 Port Forwarding (for stable local access)
-kubectl port-forward service/client-service 3000:80 &
-kubectl port-forward service/server-service 8080:3000 &
+kubectl port-forward service/client-service 8080:80
+
+# ✅ Access application at: http://localhost:8080
 
 # 🛑 Cluster Management
 minikube start --driver=docker           # Start cluster
 minikube stop                            # Stop cluster
 minikube delete                          # Delete cluster
 ```
+
+## 🔧 Troubleshooting
+
+### **Docker/Kubernetes Issues**
+
+#### **"Safari can't connect to server" or Connection Refused**
+```bash
+# Check if pods are running
+kubectl get pods
+
+# Check service status
+kubectl get services
+
+# Check if port forwarding is active
+kubectl port-forward service/client-service 8080:80
+
+# Alternative: Get direct NodePort URL (might not work on macOS)
+minikube service client-service --url
+```
+
+#### **OAuth redirect_uri_mismatch Error**
+- **Problem**: Google OAuth callback URL doesn't match registered URI
+- **Solution**: Ensure Google Cloud Console has `http://localhost:8080/api/auth/google/callback` registered
+- **Check**: Server logs show which callback URL is being used:
+  ```bash
+  kubectl logs deployment/server-deployment
+  ```
+
+#### **"Welcome to Org" Banner Shows When Documents Exist**
+- **Problem**: Race condition between auth and document loading on page refresh
+- **Solution**: This has been fixed in the latest version - update your deployment:
+  ```bash
+  kubectl rollout restart deployment/client-deployment
+  ```
+
+#### **Docker Build Issues**
+```bash
+# Make sure Docker is pointing to Minikube
+eval $(minikube docker-env)
+
+# Rebuild images if needed
+docker build -t abfab-client ./client --no-cache
+docker build -t abfab-server ./server --no-cache
+
+# Redeploy
+kubectl rollout restart deployment/client-deployment
+kubectl rollout restart deployment/server-deployment
+```
+
+### **Local Development Issues**
+
+#### **Environment Variables Not Loading**
+```bash
+# Check that .env file exists in server directory
+ls -la server/.env
+
+# Copy from template if missing
+cp server/.env.template server/.env
+# Then edit server/.env with your actual values
+```
+
+#### **OpenAI API Errors**
+- **Check API Key**: Ensure `OPENAI_API_KEY` is set in `server/.env`
+- **Check Quota**: Verify your OpenAI account has available credits
+- **Test Connection**: Visit `http://localhost:8080/api/health` to check server status
 
 ## 🔧 Technology Stack
 
