@@ -2,17 +2,144 @@ import express from 'express'
 import OpenAI from 'openai'
 import { getFirestoreVectorStore, VectorSearchResult } from '../utils/firestoreVectorStore.js'
 import { authenticateToken, AuthenticatedRequest } from '../middleware/auth.js'
+import { 
+  getChatSessions, 
+  getChatSession, 
+  createChatSession, 
+  addMessageToSession, 
+  deleteChatSession,
+  updateSessionTitle,
+  getChatSessionStats,
+  type ChatMessage
+} from '../utils/firestoreChatSessions.js'
 
 const router = express.Router()
+
+// GET /api/chat/sessions - Get all chat sessions for the authenticated user
+router.get('/sessions', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const sessions = await getChatSessions(req.user.id, req.organization.domain)
+    res.json({ sessions })
+  } catch (error) {
+    console.error('Error getting chat sessions:', error)
+    res.status(500).json({ error: 'Failed to load chat sessions' })
+  }
+})
+
+// GET /api/chat/sessions/:sessionId - Get a specific chat session
+router.get('/sessions/:sessionId', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const session = await getChatSession(req.params.sessionId, req.user.id, req.organization.domain)
+    if (!session) {
+      return res.status(404).json({ error: 'Chat session not found' })
+    }
+
+    res.json({ session })
+  } catch (error) {
+    console.error('Error getting chat session:', error)
+    res.status(500).json({ error: 'Failed to load chat session' })
+  }
+})
+
+// POST /api/chat/sessions - Create a new chat session
+router.post('/sessions', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const { firstMessage } = req.body
+    if (!firstMessage || typeof firstMessage !== 'string') {
+      return res.status(400).json({ error: 'First message is required' })
+    }
+
+    const openaiApiKey = process.env.OPENAI_API_KEY
+    if (!openaiApiKey) {
+      return res.status(500).json({ error: 'OpenAI API key not configured' })
+    }
+
+    const session = await createChatSession(req.user.id, req.organization.domain, firstMessage, openaiApiKey)
+    res.status(201).json({ session })
+  } catch (error) {
+    console.error('Error creating chat session:', error)
+    res.status(500).json({ error: 'Failed to create chat session' })
+  }
+})
+
+// DELETE /api/chat/sessions/:sessionId - Delete a chat session
+router.delete('/sessions/:sessionId', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const success = await deleteChatSession(req.params.sessionId, req.user.id, req.organization.domain)
+    if (!success) {
+      return res.status(404).json({ error: 'Chat session not found or access denied' })
+    }
+
+    res.json({ message: 'Chat session deleted successfully' })
+  } catch (error) {
+    console.error('Error deleting chat session:', error)
+    res.status(500).json({ error: 'Failed to delete chat session' })
+  }
+})
+
+// PUT /api/chat/sessions/:sessionId/title - Update session title
+router.put('/sessions/:sessionId/title', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const { title } = req.body
+    if (!title || typeof title !== 'string') {
+      return res.status(400).json({ error: 'Title is required' })
+    }
+
+    const success = await updateSessionTitle(req.params.sessionId, req.user.id, req.organization.domain, title)
+    if (!success) {
+      return res.status(404).json({ error: 'Chat session not found or access denied' })
+    }
+
+    res.json({ message: 'Session title updated successfully' })
+  } catch (error) {
+    console.error('Error updating session title:', error)
+    res.status(500).json({ error: 'Failed to update session title' })
+  }
+})
+
+// GET /api/chat/stats - Get chat session statistics for the user
+router.get('/stats', authenticateToken, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    const stats = await getChatSessionStats(req.user.id, req.organization.domain)
+    res.json({ stats })
+  } catch (error) {
+    console.error('Error getting chat session stats:', error)
+    res.status(500).json({ error: 'Failed to load chat statistics' })
+  }
+})
 
 // POST /api/chat - Chat with AI using RAG (organization-scoped context)
 router.post('/', authenticateToken, async (req: AuthenticatedRequest, res) => {
   try {
-    if (!req.organization) {
-      return res.status(401).json({ error: 'Organization context required' })
+    if (!req.user || !req.organization) {
+      return res.status(401).json({ error: 'Authentication required' })
     }
 
-    const { message, useContext = true, conversationHistory = [] } = req.body
+    const { message, useContext = true, sessionId, conversationHistory = [] } = req.body
     
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Message is required and must be a string' })
@@ -119,12 +246,38 @@ ${contextInfo}`
       
       const response = completion.choices[0]?.message?.content || 'No response generated'
       
+      // Handle session management if sessionId is provided
+      let updatedSession = null
+      if (sessionId) {
+        try {
+          // Add user message to session
+          await addMessageToSession(sessionId, req.user.id, req.organization.domain, {
+            role: 'user',
+            content: message,
+            contextUsed: useContext && contextInfo.length > 0,
+            contextSources: useContext ? searchResults.map(r => r.chunk.metadata.title) : []
+          })
+          
+          // Add assistant response to session
+          updatedSession = await addMessageToSession(sessionId, req.user.id, req.organization.domain, {
+            role: 'assistant',
+            content: response,
+            contextUsed: useContext && contextInfo.length > 0,
+            contextSources: useContext ? searchResults.map(r => r.chunk.metadata.title) : []
+          })
+        } catch (sessionError) {
+          console.error('Error updating session:', sessionError)
+          // Continue without session update - don't fail the chat response
+        }
+      }
+      
       res.json({
         message: response,
         contextUsed: useContext && contextInfo.length > 0,
         contextSources: useContext ? searchResults.map(r => r.chunk.metadata.title) : [],
         organizationDomain: req.organization.domain,
-        organizationName: req.organization.name
+        organizationName: req.organization.name,
+        session: updatedSession // Include updated session if applicable
       })
     }
     
