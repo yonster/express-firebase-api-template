@@ -6,6 +6,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **abFab** is a test project for creating an AI-based web application This is a sample implementation to validate the core architecture before building the full application.
 
+## Architecture Branches
+
+### Main Branch
+- Current production Firebase-based architecture
+- Monolithic client/server structure
+- Working deployment on Firebase
+
+### Kubernetes Branch
+- **NEW**: Palantir-style Ontology layer architecture
+- Microservices with domain model abstraction
+- Kubernetes-native scaling and deployment
+- Local data mirroring with external sync
+- AI agent orchestration
+
+**Switch to Kubernetes branch**: `git checkout kubernetes`
+**Documentation**: See `ONTOLOGY_ARCHITECTURE.md` and `KUBERNETES_README.md`
+
 ## Architecture
 
 This project follows the Fabrion MVP architecture described in the onboarding guide:

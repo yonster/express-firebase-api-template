@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ontology-config
+  namespace: abfab-ontology
+data:
+  # Database configuration
+  postgres-db: "abfab_ontology"
+  
+  # Service endpoints
+  allowed-origins: "http://localhost:3000,https://abfab-2025.web.app"
+  
+  # Application settings
+  log-level: "info"
+  cache-ttl: "3600"
+  
+  # Sync settings
+  sync-batch-size: "100"
+  sync-interval: "30"
+  
+  # Agent settings
+  agent-timeout: "30000"
+  agent-retries: "3"
