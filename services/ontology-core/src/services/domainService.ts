@@ -278,6 +278,14 @@ function createUserRepository(pgPool: Pool, redisClient: any, eventSystem: Event
         'INSERT INTO sync_operations (id, entity_type, entity_id, operation, status, created_at, retry_count) VALUES ($1, $2, $3, $4, $5, $6, $7)',
         [crypto.randomUUID(), 'user', id, operation, 'pending', new Date(), 0]
       )
+    },
+
+    async getPendingSyncs(): Promise<SyncOperation[]> {
+      const result = await pgPool.query(
+        'SELECT * FROM sync_operations WHERE status = $1 ORDER BY created_at ASC',
+        ['pending']
+      )
+      return result.rows
     }
   }
 }

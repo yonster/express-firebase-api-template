@@ -94,8 +94,7 @@ export function createHealthRoutes(domainService: DomainService): express.Router
       } catch (error) {
         detailed.checks.database = {
           status: 'error',
-          responseTime: Date.now() - dbStart,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          responseTime: Date.now() - dbStart
         }
         detailed.status = 'degraded'
       }
@@ -112,8 +111,7 @@ export function createHealthRoutes(domainService: DomainService): express.Router
       } catch (error) {
         detailed.checks.cache = {
           status: 'error',
-          responseTime: Date.now() - cacheStart,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          responseTime: Date.now() - cacheStart
         }
         detailed.status = 'degraded'
       }
@@ -128,8 +126,7 @@ export function createHealthRoutes(domainService: DomainService): express.Router
       } catch (error) {
         detailed.checks.sync = {
           status: 'error',
-          pendingOperations: 0,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          pendingOperations: 0
         }
         detailed.status = 'degraded'
       }
